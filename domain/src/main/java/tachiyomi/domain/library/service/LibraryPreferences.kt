@@ -48,7 +48,6 @@ class LibraryPreferences(
         "library_update_restriction",
         setOf(
             DEVICE_ONLY_ON_WIFI,
-            DEVICE_NETWORK_NOT_METERED,
             DEVICE_CHARGING,
         ),
     )

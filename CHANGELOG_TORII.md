@@ -1,8 +1,6 @@
-## Pesquisa com títulos alternativos
+## Ajuste na atualização da biblioteca
 
-- Quando uma fonte não acha nada pelo nome pesquisado, o Torii tenta de novo com os outros nomes do mangá (ex.: "Märchen Crown" → "Lendas de um Reino Encantado")
-- Os nomes vêm da lista de "Títulos alternativos" da descrição (como a do MangaDex) e do próprio catálogo do MangaDex, consultado pelo nome — funciona mesmo que o mangá seja de outra fonte
-- Vale para a pesquisa global, a migração automática, a pesquisa manual da migração e a busca de capa em outras fontes
-- Nomes em português aparecem primeiro; nomes em japonês, coreano, árabe e russo são ignorados, porque as fontes são brasileiras
+- O padrão de atualização automática passa a ser: só no Wi-Fi (qualquer Wi-Fi, mesmo marcado como limitado) e carregando
+- Textos mais claros nas opções: "Somente em redes sem limite de dados" agora avisa que não atualiza em Wi-Fi limitado, e "Prever a data do próximo lançamento" agora diz que pula os que ainda não devem ter capítulo novo
 
 Baixe o `Torii.apk` abaixo.
