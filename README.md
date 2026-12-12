@@ -1,6 +1,6 @@
-# Lectio
+# Torii
 
-Leitor de mangás, manhwas e webtoons para Android, da mesma família do Dispersio PDF, Convergio, Instantia, Ratio e Pons.
+Leitor de mangás, manhwas e webtoons para Android (antes chamado Lectio), da mesma família do Dispersio PDF, Convergio, Instantia, Ratio e Pons.
 
 Baseado no [Mihon](https://github.com/mihonapp/mihon) (v0.21.3), que é software livre sob licença Apache 2.0. Os créditos do código original são dos desenvolvedores do Mihon e do Tachiyomi.
 
@@ -8,16 +8,16 @@ Baseado no [Mihon](https://github.com/mihonapp/mihon) (v0.21.3), que é software
 
 Baixe o APK na aba [Releases](../../releases):
 
-- `Lectio-x.y.z-arm64-v8a.apk` — a maioria dos celulares atuais
-- `Lectio-x.y.z-universal.apk` — funciona em qualquer aparelho (arquivo maior)
+- `Torii-x.y.z-arm64-v8a.apk` — a maioria dos celulares atuais
+- `Torii-x.y.z-universal.apk` — funciona em qualquer aparelho (arquivo maior)
 
 ## Diferenças em relação ao Mihon
 
-- Nome, ícone e pacote próprios (`com.lohanlilson.lectio`): instala ao lado do Mihon
+- Nome, ícone e pacote próprios (`com.lohanlilson.lectio`): instala ao lado do Mihon (o identificador interno continua o da primeira versão, Lectio, para as atualizações instalarem por cima)
 - Sem telemetria (Firebase/Crashlytics desligados)
 - Sem verificação de atualização do Mihon
 
-As extensões do Mihon funcionam normalmente. Para trazer a biblioteca: faça backup no Mihon e restaure no Lectio.
+As extensões do Mihon funcionam normalmente. Para trazer a biblioteca: faça backup no Mihon e restaure no Torii.
 
 ## Compilar
 

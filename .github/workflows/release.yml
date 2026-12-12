@@ -23,9 +23,9 @@ jobs:
 
       - name: Restaurar keystore
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > lectio.jks
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > torii.jks
           cat > keystore.properties <<EOF
-          storeFile=$GITHUB_WORKSPACE/lectio.jks
+          storeFile=$GITHUB_WORKSPACE/torii.jks
           storePassword=${{ secrets.KEYSTORE_PASSWORD }}
           keyAlias=lectio
           keyPassword=${{ secrets.KEYSTORE_PASSWORD }}
@@ -44,13 +44,13 @@ jobs:
           mkdir out
           for f in app/build/outputs/apk/release/app-*-release.apk; do
             abi=$(basename "$f" | sed 's/app-\(.*\)-release.apk/\1/')
-            cp "$f" "out/Lectio-$V-$abi.apk"
+            cp "$f" "out/Torii-$V-$abi.apk"
           done
 
       - name: Publicar release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.v }}
-          name: Lectio ${{ steps.ver.outputs.v }}
+          name: Torii ${{ steps.ver.outputs.v }}
           target_commitish: ${{ github.sha }}
           files: out/*.apk
