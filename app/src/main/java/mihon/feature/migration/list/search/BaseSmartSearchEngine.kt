@@ -17,8 +17,9 @@ abstract class BaseSmartSearchEngine<T>(
     protected abstract fun getTitle(result: T): String
 
     protected suspend fun regularSearch(searchAction: SearchAction<T>, title: String): T? {
+        val wanted = normalizeTitle(title)
         return baseSearch(searchAction, listOf(title)) {
-            normalizedLevenshtein.similarity(title, getTitle(it))
+            normalizedLevenshtein.similarity(wanted, normalizeTitle(getTitle(it)))
         }
     }
 
@@ -48,15 +49,10 @@ abstract class BaseSmartSearchEngine<T>(
                     }
 
                     val candidates = searchAction(builtQuery)
+                    // Torii: always compared by name, since a source with a single result may have ignored the
+                    // query and sent something unrelated
                     candidates
-                        .map {
-                            val distance = if (queries.size > 1 || candidates.size > 1) {
-                                calculateDistance(it)
-                            } else {
-                                1.0
-                            }
-                            SearchEntry(it, distance)
-                        }
+                        .map { SearchEntry(it, calculateDistance(it)) }
                         .filter { it.distance >= eligibleThreshold }
                 }
             }
@@ -65,6 +61,13 @@ abstract class BaseSmartSearchEngine<T>(
 
         return eligibleManga.maxByOrNull { it.distance }?.entry
     }
+
+    /** Lowercase without accents or punctuation, so "Regressão Absoluta!" and "regressao absoluta" are the same. */
+    private fun normalizeTitle(title: String): String =
+        java.text.Normalizer.normalize(title.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+            .replace(Regex("""\p{Mn}+"""), "")
+            .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+            .trim()
 
     private fun cleanDeepSearchTitle(title: String): String {
         val preTitle = title.lowercase(Locale.getDefault())
@@ -140,7 +143,7 @@ abstract class BaseSmartSearchEngine<T>(
     }
 
     companion object {
-        const val MIN_ELIGIBLE_THRESHOLD = 0.4
+        const val MIN_ELIGIBLE_THRESHOLD = 0.5
 
         private val titleRegex = Regex("[^a-zA-Z0-9- ]")
         private val titleCyrillicRegex = Regex("[^\\p{L}0-9- ]")
