@@ -45,7 +45,8 @@ class SourcePreferences(
 
     val enabledContentWarnings: Preference<Set<ContentWarning>> = preferenceStore.getEnumSet(
         "enabled_content_warnings",
-        setOf(ContentWarning.SAFE, ContentWarning.MIXED, ContentWarning.NSFW),
+        // Torii: +18 desligado por padrão; extensões mistas continuam visíveis
+        setOf(ContentWarning.SAFE, ContentWarning.MIXED),
     )
 
     val applyContentWarningsToInstalled: Preference<Boolean> = preferenceStore.getBoolean(

@@ -76,10 +76,10 @@ object HomeScreen : Screen() {
     @Suppress("ConstPropertyName")
     private const val TabNavigatorKey = "HomeTabs"
 
-    // Torii: Início, Estante, Explorar e Você
+    // Torii: Estante, Novidades, Explorar e Você
     private val TABS = listOf(
-        ToriiHomeTab,
         LibraryTab,
+        UpdatesTab,
         BrowseTab,
         MoreTab,
     )
@@ -88,7 +88,7 @@ object HomeScreen : Screen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         TabNavigator(
-            tab = ToriiHomeTab,
+            tab = LibraryTab,
             key = TabNavigatorKey,
         ) { tabNavigator ->
             // Provide usable navigator to content screen
@@ -144,7 +144,7 @@ object HomeScreen : Screen() {
 
             val goToLibraryTab = { tabNavigator.current = LibraryTab }
 
-            BackHandler(enabled = tabNavigator.current != ToriiHomeTab, onBack = { tabNavigator.current = ToriiHomeTab })
+            BackHandler(enabled = tabNavigator.current != LibraryTab, onBack = goToLibraryTab)
 
             LaunchedEffect(Unit) {
                 launch {

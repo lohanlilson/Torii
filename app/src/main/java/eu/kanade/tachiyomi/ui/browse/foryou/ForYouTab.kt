@@ -123,7 +123,17 @@ class ForYouViewModel(
     private val networkToLocalManga: NetworkToLocalManga,
     private val network: NetworkHelper,
     private val json: Json,
+    private val sourcePreferences: eu.kanade.domain.source.service.SourcePreferences,
+    private val extensionManager: eu.kanade.tachiyomi.extension.ExtensionManager,
 ) : ViewModel() {
+
+    private val allowAdult: Boolean
+        get() = mihon.domain.extension.model.ContentWarning.NSFW in sourcePreferences.enabledContentWarnings.get()
+
+    private fun looksAdult(genres: List<String>?, title: String = ""): Boolean {
+        val text = (genres.orEmpty() + title).joinToString(" ").lowercase()
+        return ADULT_KEYWORDS.any { it in text }
+    }
 
     private val _state = MutableStateFlow(ForYouState())
     val state: StateFlow<ForYouState> = _state.asStateFlow()
@@ -196,6 +206,10 @@ class ForYouViewModel(
                     ?: titles?.get("romaji")?.jsonPrimitive?.contentOrNullSafe()
                     ?: return@mapNotNull null
                 val cover = media["coverImage"]?.jsonObject?.get("large")?.jsonPrimitive?.contentOrNullSafe()
+                val isAdult = media["isAdult"]?.jsonPrimitive?.contentOrNullSafe() == "true"
+                val genres = media["genres"]?.let { it as? JsonArray }
+                    ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullSafe() }
+                if (!allowAdult && (isAdult || looksAdult(genres))) return@mapNotNull null
                 Recommendation(name, cover)
             }.distinctBy { it.title.lowercase() }.take(10)
         } catch (_: Exception) {
@@ -205,11 +219,17 @@ class ForYouViewModel(
 
     private suspend fun fetchPopular(countBySource: Map<Long, Int>): Pair<String?, List<Manga>> =
         withContext(Dispatchers.IO) {
+            val loaded = runCatching { extensionManager.getLoadedExtensions() }.getOrDefault(emptyList())
             for (sourceId in countBySource.entries.sortedByDescending { it.value }.map { it.key }) {
                 val source = sourceManager.get(sourceId) as? CatalogueSource ?: continue
+                val warning = loaded.find { ext -> ext.sources.any { it.id == sourceId } }?.contentWarning
+                if (!allowAdult && warning == mihon.domain.extension.model.ContentWarning.NSFW) continue
                 try {
                     val page = source.getPopularManga(1)
-                    val mangas = networkToLocalManga(page.mangas.take(15).map { it.toDomainManga(source.id) })
+                    val candidates = page.mangas
+                        .filter { allowAdult || !looksAdult(it.genre?.split(",")?.map(String::trim), it.title) }
+                        .take(15)
+                    val mangas = networkToLocalManga(candidates.map { it.toDomainManga(source.id) })
                     if (mangas.isNotEmpty()) return@withContext source.name to mangas
                 } catch (_: Exception) {
                     continue
@@ -222,11 +242,13 @@ class ForYouViewModel(
         if (this is kotlinx.serialization.json.JsonNull) null else content.takeIf { it.isNotBlank() }
 
     companion object {
+        private val ADULT_KEYWORDS = listOf("hentai", "smut", "adult", "adulto", "+18", "18+", "pornô", "porn", "erótico", "erotico")
+
         private val ANILIST_QUERY = """
             query (${'$'}search: String) {
               Media(search: ${'$'}search, type: MANGA) {
                 recommendations(sort: RATING_DESC, perPage: 12) {
-                  nodes { mediaRecommendation { title { romaji english } coverImage { large } } }
+                  nodes { mediaRecommendation { title { romaji english } coverImage { large } isAdult genres } }
                 }
               }
             }

@@ -1,12 +1,8 @@
-## Torii 2.0
+## Novidades
 
-Nova estrutura, com cara própria:
-
-- **Menu novo com 4 abas:** Início, Estante, Explorar e Você
-- **Início:** continuar de onde parou, capítulos novos e lidos recentemente
-- **Explorar → Para você:** sugestões a partir do que você lê ("Porque você lê…") e o que está em alta na sua fonte mais usada
-- **Estante:** categorias em botões no topo e o nome do título embaixo da capa
-- **Você:** seus números de leitura (capítulos, títulos, horas), histórico, downloads, estatísticas, backup, configurações e ajuda
-- Barra de navegação cor de nanquim com destaque carmim
+- O app volta a abrir direto na **Estante**; a aba Início saiu
+- Menu: Estante, Novidades, Explorar e Você
+- **+18 desligado por padrão.** Extensões mistas continuam aparecendo; para ver as +18, ligue em Configurações → Explorar
+- A aba **Para você** respeita essa opção: sem sugestões +18 do AniList e sem populares de fontes +18
 
 Baixe o `Torii.apk` abaixo.
