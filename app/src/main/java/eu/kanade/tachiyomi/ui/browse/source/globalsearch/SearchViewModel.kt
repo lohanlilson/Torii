@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import mihon.domain.manga.interactor.GetAlternativeTitles
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.domain.manga.interactor.GetManga
@@ -36,6 +38,7 @@ abstract class SearchViewModel(
     private val networkToLocalManga: NetworkToLocalManga,
     private val getManga: GetManga,
     private val preferences: SourcePreferences,
+    private val getAlternativeTitles: GetAlternativeTitles,
 ) : ViewModel() {
 
     val state: StateFlow<State>
@@ -140,6 +143,10 @@ abstract class SearchViewModel(
 
         searchJob = viewModelScope.launch(Dispatchers.IO) {
             val sources = getSelectedSources()
+            // Only looked up once a source finds nothing with the query
+            val alternativeTitles = async(start = CoroutineStart.LAZY) {
+                runCatching { getAlternativeTitles.await(query, state.value.from) }.getOrDefault(emptyList())
+            }
 
             // Reuse previous results if possible
             if (sameQuery) {
@@ -162,11 +169,21 @@ abstract class SearchViewModel(
                     }
 
                     try {
-                        val page = withContext(coroutineDispatcher) {
+                        var mangas = withContext(coroutineDispatcher) {
                             source.getSearchManga(1, query, source.getFilterList())
+                        }.mangas
+
+                        // Nothing with the query: try the other names of the manga, e.g. from MangaDex
+                        if (mangas.isEmpty()) {
+                            for (title in alternativeTitles.await()) {
+                                mangas = withContext(coroutineDispatcher) {
+                                    source.getSearchManga(1, title, source.getFilterList())
+                                }.mangas
+                                if (mangas.isNotEmpty()) break
+                            }
                         }
 
-                        val titles = page.mangas
+                        val titles = mangas
                             .map { it.toDomainManga(source.id) }
                             .distinctBy { it.url }
                             .let { networkToLocalManga(it) }

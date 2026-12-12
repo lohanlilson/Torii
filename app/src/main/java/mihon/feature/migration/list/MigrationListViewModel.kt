@@ -32,6 +32,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.domain.manga.interactor.GetAlternativeTitles
 import mihon.domain.migration.usecases.MigrateMangaUseCase
 import mihon.domain.source.interactor.UpdateMangaFromRemote
 import mihon.feature.migration.list.models.MigratingManga
@@ -56,6 +57,7 @@ class MigrationListViewModel(
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val migrateManga: MigrateMangaUseCase,
     private val updateMangaFromRemote: UpdateMangaFromRemote,
+    private val getAlternativeTitles: GetAlternativeTitles,
 ) : ViewModel() {
 
     val state: StateFlow<MigrationListViewModel.State>
@@ -201,10 +203,19 @@ class MigrationListViewModel(
         deepSearchMode: Boolean,
     ): Pair<Manga, ChapterInfo>? {
         return try {
-            val searchResult = if (deepSearchMode) {
-                smartSearchEngine.deepSearch(source, manga.title)
+            suspend fun search(title: String) = if (deepSearchMode) {
+                smartSearchEngine.deepSearch(source, title)
             } else {
-                smartSearchEngine.regularSearch(source, manga.title)
+                smartSearchEngine.regularSearch(source, title)
+            }
+
+            // Not found by its title: try its other names, e.g. the Portuguese one from MangaDex
+            var searchResult = search(manga.title)
+            if (searchResult == null) {
+                for (title in getAlternativeTitles.await(manga.title, manga)) {
+                    searchResult = search(title)
+                    if (searchResult != null) break
+                }
             }
 
             if (searchResult == null || (searchResult.url == manga.url && source.id == manga.source)) return null

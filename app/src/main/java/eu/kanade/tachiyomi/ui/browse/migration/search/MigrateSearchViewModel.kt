@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchItemResult
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchViewModel
 import kotlinx.coroutines.launch
+import mihon.domain.manga.interactor.GetAlternativeTitles
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.source.service.SourceManager
@@ -26,6 +27,7 @@ class MigrateSearchViewModel(
     networkToLocalManga: NetworkToLocalManga,
     getManga: GetManga,
     preferences: SourcePreferences,
+    getAlternativeTitles: GetAlternativeTitles,
     private val sourceManager: SourceManager,
 ) : SearchViewModel(
     sourcePreferences = sourcePreferences,
@@ -34,6 +36,7 @@ class MigrateSearchViewModel(
     networkToLocalManga = networkToLocalManga,
     getManga = getManga,
     preferences = preferences,
+    getAlternativeTitles = getAlternativeTitles,
 ) {
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey

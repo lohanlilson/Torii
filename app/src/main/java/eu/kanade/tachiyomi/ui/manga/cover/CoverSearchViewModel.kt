@@ -20,6 +20,7 @@ import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchViewModel
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,13 +29,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.domain.manga.interactor.GetAlternativeTitles
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.source.local.isLocal
-import java.io.IOException
 
 /**
  * Searches the title of a library manga in other sources, so that a newer or sharper cover from one of them can be
@@ -48,6 +49,7 @@ class CoverSearchViewModel(
     networkToLocalManga: NetworkToLocalManga,
     private val getManga: GetManga,
     preferences: SourcePreferences,
+    getAlternativeTitles: GetAlternativeTitles,
     private val sourceManager: SourceManager,
     private val coverCache: CoverCache,
     private val updateManga: UpdateManga,
@@ -60,6 +62,7 @@ class CoverSearchViewModel(
     networkToLocalManga = networkToLocalManga,
     getManga = getManga,
     preferences = preferences,
+    getAlternativeTitles = getAlternativeTitles,
 ) {
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey
