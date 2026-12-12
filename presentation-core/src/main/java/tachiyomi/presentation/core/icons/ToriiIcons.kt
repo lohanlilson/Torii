@@ -1,0 +1,64 @@
+package tachiyomi.presentation.core.icons
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/**
+ * Torii: the app's own line icons, drawn on a 24 grid with round strokes, so the screens don't look like any other
+ * reader. Tint them with `Icon(tint = …)`.
+ */
+object ToriiIcons {
+
+    val Shelf by lazy { icon("Shelf", "M4 4v16M9 4v16M14 6l4 14M4 20h16") }
+    val Bell by lazy { icon("Bell", "M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7", "M10 20a2 2 0 0 0 4 0") }
+    val Compass by lazy { icon("Compass", circle(12f, 12f, 9f), "M15.5 8.5l-2 5-5 2 2-5z") }
+    val User by lazy { icon("User", circle(12f, 8f, 4f), "M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6") }
+    val Search by lazy { icon("Search", circle(11f, 11f, 7f), "M20 20l-4-4") }
+    val Filter by lazy { icon("Filter", "M4 6h16M7 12h10M10 18h4") }
+    val Play by lazy { icon("Play", "M7 5l12 7-12 7z") }
+    val Back by lazy { icon("Back", "M15 5l-7 7 7 7") }
+    val Download by lazy { icon("Download", "M12 4v11M7 10l5 5 5-5M5 20h14") }
+    val Heart by lazy { icon("Heart", "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z") }
+    val HeartFilled by lazy {
+        icon("HeartFilled", "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z", filled = true)
+    }
+    val Torii by lazy { icon("Torii", "M3 5c4 1 14 1 18 0M5 9h14M7 5v15M17 5v15M12 9v3") }
+    val Check by lazy { icon("Check", "M5 12l5 5 9-10") }
+    val Book by lazy { icon("Book", "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z", "M4 19V5") }
+    val Globe by lazy {
+        icon("Globe", circle(12f, 12f, 9f), "M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18")
+    }
+    val Sync by lazy { icon("Sync", "M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2", "M20 4v5h-5M4 20v-5h5") }
+    val Pen by lazy { icon("Pen", "M4 20l4-1 11-11-3-3L5 16z") }
+    val Clock by lazy { icon("Clock", circle(12f, 12f, 9f), "M12 7v5l3 2") }
+    val Bookmark by lazy { icon("Bookmark", "M6 4h12v16l-6-4-6 4z") }
+    val Tag by lazy { icon("Tag", "M3 12V4h8l10 10-8 8z", circle(7.5f, 7.5f, 1.2f)) }
+
+    private fun circle(cx: Float, cy: Float, r: Float): String =
+        "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
+
+    private fun icon(name: String, vararg paths: String, filled: Boolean = false): ImageVector =
+        ImageVector.Builder(
+            name = "Torii.$name",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f,
+        ).apply {
+            paths.forEach { path ->
+                addPath(
+                    pathData = addPathNodes(path),
+                    fill = if (filled) SolidColor(Color.Black) else null,
+                    stroke = SolidColor(Color.Black),
+                    strokeLineWidth = 1.8f,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+        }.build()
+}

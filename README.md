@@ -2,7 +2,7 @@
 
 Leitor de mangás, manhwas e webtoons para Android (antes chamado Lectio), da mesma família do Dispersio PDF, Convergio, Instantia, Ratio e Pons.
 
-Baseado no [Mihon](https://github.com/mihonapp/mihon) (v0.21.3), que é software livre sob licença Apache 2.0. Os créditos do código original são dos desenvolvedores do Mihon e do Tachiyomi.
+Software livre sob licença Apache 2.0 (veja [LICENSE](LICENSE) e [NOTICE](NOTICE)).
 
 ## Download
 
@@ -21,7 +21,7 @@ Baixe o `Torii.apk` da versão mais nova: [download direto](https://github.com/l
 - Avisa e baixa as versões novas pelo próprio app
 - Rastreamento com AniList, MyAnimeList e MangaUpdates
 - Sem telemetria
-- Instala ao lado do Mihon; para trazer a biblioteca, faça backup no Mihon e restaure no Torii
+- Para trazer sua biblioteca de outro leitor compatível, faça um backup nele e restaure no Torii
 
 Dúvidas de uso: veja a [Ajuda](AJUDA.md).
 

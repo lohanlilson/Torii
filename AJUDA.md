@@ -7,7 +7,7 @@ Respostas rápidas para as dúvidas mais comuns. Não achou o que precisa? Abra 
 1. Na primeira abertura, escolha uma pasta do celular para o Torii guardar backups e capítulos baixados.
 2. O repositório de extensões Keiyoushi já vem instalado. Vá em **Explorar → Extensões** e instale as fontes que você usa (o app mostra só as fontes em português do Brasil).
 3. Abra uma fonte em **Explorar → Fontes**, procure um título e toque em **Adicionar à biblioteca**.
-4. Vindo do Mihon? Faça um backup nele (**Mais → Backup e restauração → Criar backup**) e restaure no Torii pelo mesmo menu.
+4. Vindo de outro leitor de mangás? Faça um backup nele e restaure no Torii em **Você → Backup e restauração**.
 
 ## Armazenamento
 

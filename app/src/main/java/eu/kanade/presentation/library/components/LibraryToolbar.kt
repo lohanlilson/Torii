@@ -16,7 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import tachiyomi.presentation.core.icons.ToriiIcons
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
@@ -80,26 +82,30 @@ private fun LibraryRegularToolbar(
     val pillAlpha = if (isSystemInDarkTheme()) 0.12f else 0.08f
     SearchToolbar(
         titleContent = {
+            // Torii: the torii and the app's name; the shelf's own title is in the header below
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_mihon),
+                    imageVector = ToriiIcons.Torii,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
-                        .padding(end = 10.dp)
-                        .size(width = 24.dp, height = 20.dp),
+                        .padding(end = 8.dp)
+                        .size(20.dp),
                 )
                 Text(
-                    text = title.text,
+                    text = "TORII",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 12.sp,
+                    letterSpacing = 3.sp,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    modifier = Modifier.weight(1f, false),
-                    overflow = TextOverflow.Ellipsis,
                 )
                 if (title.numberOfManga != null) {
                     Pill(
                         text = "${title.numberOfManga}",
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = pillAlpha),
-                        fontSize = 14.sp,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 8.dp),
                     )
                 }
             }
@@ -112,7 +118,7 @@ private fun LibraryRegularToolbar(
                 listOf(
                     AppBar.Action(
                         title = stringResource(MR.strings.action_filter),
-                        icon = MaterialSymbols.Rounded.FilterList,
+                        icon = ToriiIcons.Filter,
                         iconTint = filterTint,
                         onClick = onClickFilter,
                     ),

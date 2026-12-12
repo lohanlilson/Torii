@@ -80,13 +80,13 @@ fun LibraryPager(
 
         when (displayMode) {
             LibraryDisplayMode.List -> {
-                LibraryList(
+                // Torii: numbered list with the red stamp of new chapters
+                ToriiLibraryList(
                     items = items,
                     contentPadding = contentPadding,
                     selection = selection,
                     onClick = onClickManga,
                     onLongClick = onLongClickManga,
-                    onClickContinueReading = onClickContinueReading,
                     searchQuery = searchQuery,
                     onGlobalSearchClicked = onGlobalSearchClicked,
                 )

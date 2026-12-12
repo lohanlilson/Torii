@@ -2,8 +2,19 @@ package eu.kanade.tachiyomi.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,8 +29,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -40,7 +55,9 @@ import eu.kanade.tachiyomi.ui.history.HistoryTab
 import eu.kanade.tachiyomi.ui.library.LibraryTab
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.more.MoreTab
+import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -51,6 +68,7 @@ import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
+import tachiyomi.presentation.core.icons.ToriiIcons
 
 // Torii: barra de navegação cor de nanquim nos dois modos
 private val ToriiNavBarColor = androidx.compose.ui.graphics.Color(0xFF1D1A2E)
@@ -103,31 +121,15 @@ object HomeScreen : Screen() {
                     NavigationSuiteType.NavigationBar
                 }
                 val navigationSuiteState = rememberNavigationSuiteScaffoldState()
-                LaunchedEffect(navigationSuiteState, tabletUi) {
-                    if (tabletUi) navigationSuiteState.show()
-                    showBottomNavEvent.receiveAsFlow().collectLatest { show ->
-                        if (tabletUi || show) {
-                            navigationSuiteState.show()
-                        } else {
-                            navigationSuiteState.hide()
-                        }
-                    }
+                var showNav by remember { mutableStateOf(true) }
+                LaunchedEffect(Unit) {
+                    showBottomNavEvent.receiveAsFlow().collectLatest { showNav = it }
+                }
+                LaunchedEffect(showNav, tabletUi) {
+                    if (tabletUi || showNav) navigationSuiteState.show() else navigationSuiteState.hide()
                 }
 
-                NavigationSuiteScaffold(
-                    navigationSuiteType = navigationSuiteType,
-                    state = navigationSuiteState,
-                    navigationSuiteColors = NavigationSuiteDefaults.colors(
-                        navigationBarContainerColor = ToriiNavBarColor,
-                        navigationBarContentColor = ToriiNavContentColor,
-                        navigationRailContainerColor = ToriiNavBarColor,
-                        navigationRailContentColor = ToriiNavContentColor,
-                    ),
-                    navigationItemVerticalArrangement = Arrangement.Center,
-                    navigationItems = {
-                        TABS.fastForEach { NavigationSuiteItem(it, navigationSuiteType) }
-                    },
-                ) {
+                val tabContent: @Composable () -> Unit = {
                     AnimatedContent(
                         targetState = tabNavigator.current,
                         transitionSpec = {
@@ -140,6 +142,90 @@ object HomeScreen : Screen() {
                     ) {
                         tabNavigator.saveableState(key = "currentTab", it) {
                             it.Content()
+                        }
+                    }
+                }
+
+                if (tabletUi) {
+                    NavigationSuiteScaffold(
+                        navigationSuiteType = navigationSuiteType,
+                        state = navigationSuiteState,
+                        navigationSuiteColors = NavigationSuiteDefaults.colors(
+                            navigationBarContainerColor = ToriiNavBarColor,
+                            navigationBarContentColor = ToriiNavContentColor,
+                            navigationRailContainerColor = ToriiNavBarColor,
+                            navigationRailContentColor = ToriiNavContentColor,
+                        ),
+                        navigationItemVerticalArrangement = Arrangement.Center,
+                        navigationItems = {
+                            TABS.fastForEach { NavigationSuiteItem(it, navigationSuiteType) }
+                        },
+                    ) {
+                        tabContent()
+                    }
+                } else {
+                    // Torii: own bottom bar on phones
+                    val context = LocalContext.current
+                    val scope = rememberCoroutineScope()
+                    val items = TABS.map { tab ->
+                        val selected = tabNavigator.current::class == tab::class
+                        ToriiBarItem(
+                            label = tab.options.title,
+                            icon = when (tab) {
+                                is LibraryTab -> ToriiIcons.Shelf
+                                is UpdatesTab -> ToriiIcons.Bell
+                                is BrowseTab -> ToriiIcons.Compass
+                                else -> ToriiIcons.User
+                            },
+                            selected = selected,
+                            onClick = {
+                                if (!selected) {
+                                    tabNavigator.current = tab
+                                } else {
+                                    scope.launch { tab.onReselect(navigator) }
+                                }
+                            },
+                            badge = tabBadge(tab),
+                        )
+                    }
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(
+                                    if (showNav) {
+                                        Modifier.consumeWindowInsets(
+                                            WindowInsets.navigationBars.only(WindowInsetsSides.Bottom),
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        ) {
+                            tabContent()
+                        }
+                        AnimatedVisibility(
+                            visible = showNav,
+                            enter = expandVertically(expandFrom = Alignment.Top),
+                            exit = shrinkVertically(shrinkTowards = Alignment.Top),
+                        ) {
+                            ToriiBottomBar(
+                                items = items,
+                                centerDescription = "Abrir a última leitura",
+                                onCenterClick = {
+                                    scope.launch {
+                                        val chapter = context.appGraph.getNextChapters.await(onlyUnread = false)
+                                            .firstOrNull()
+                                        if (chapter != null) {
+                                            context.startActivity(
+                                                ReaderActivity.newIntent(context, chapter.mangaId, chapter.id),
+                                            )
+                                        } else {
+                                            context.toast("Você ainda não leu nenhum capítulo")
+                                        }
+                                    }
+                                },
+                            )
                         }
                     }
                 }

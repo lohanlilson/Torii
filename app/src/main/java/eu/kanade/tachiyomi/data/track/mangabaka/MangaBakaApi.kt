@@ -55,7 +55,7 @@ class MangaBakaApi(
                 buildString {
                     append("Torii/v${BuildConfig.VERSION_NAME} ")
                     append("(${BuildConfig.APPLICATION_ID} ${BuildConfig.COMMIT_SHA}) ")
-                    append("(Android) (https://github.com/mihonapp/mihon)")
+                    append("(Android) (https://github.com/lohanlilson/Torii)")
                 },
             )
             .build()

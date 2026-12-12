@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import tachiyomi.presentation.core.icons.ToriiIcons
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -332,9 +333,13 @@ private fun MangaScreenSmallImpl(
                         ),
                     )
                 },
-                icon = { Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
+                icon = { Icon(imageVector = ToriiIcons.Play, contentDescription = null) },
                 onClick = onContinueReading,
                 expanded = chapterListState.shouldExpandFAB(),
+                // Torii: ink button, square like a printed label
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
+                contentColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
                 modifier = Modifier.animateFloatingActionButton(
                     visible = isFABVisible,
                     alignment = Alignment.BottomEnd,
@@ -562,9 +567,13 @@ fun MangaScreenLargeImpl(
                         ),
                     )
                 },
-                icon = { Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
+                icon = { Icon(imageVector = ToriiIcons.Play, contentDescription = null) },
                 onClick = onContinueReading,
                 expanded = chapterListState.shouldExpandFAB(),
+                // Torii: ink button, square like a printed label
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
+                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
+                contentColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
                 modifier = Modifier.animateFloatingActionButton(
                     visible = isFABVisible,
                     alignment = Alignment.BottomEnd,
@@ -751,6 +760,7 @@ private fun LazyListScope.sharedChapterItems(
                         item.chapter.name
                     },
                     date = relativeDateText(item.chapter.dateUpload),
+                    chapterNumber = item.chapter.chapterNumber.takeIf { it >= 0 }?.let { formatChapterNumber(it) },
                     readProgress = item.chapter.lastPageRead
                         .takeIf { !item.chapter.read && it > 0L }
                         ?.let {
