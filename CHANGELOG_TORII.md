@@ -1,6 +1,7 @@
-## Correção na migração
+## Migração mais precisa
 
-- A migração automática não aceita mais um resultado só porque a fonte devolveu um único mangá: o nome sempre é comparado (antes, "Regressão Absoluta" podia virar "God of Blackfield")
-- A comparação de nomes ignora maiúsculas, acentos e pontuação, e ficou mais exigente
+- A migração automática não confunde mais obras com nomes parecidos (ex.: "O Filho Bastardo se Tornou um Invocador de Criaturas" com "… um Imperador")
+- Agora um nome só é aceito se for praticamente igual, ou se todas as palavras importantes baterem, ou se for o mesmo nome cortado
+- Continuações com nome diferente (ex.: "Solo Leveling: Ragnarok") não são mais tomadas pela obra original
 
 Baixe o `Torii.apk` abaixo.

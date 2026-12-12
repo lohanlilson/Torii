@@ -19,7 +19,7 @@ abstract class BaseSmartSearchEngine<T>(
     protected suspend fun regularSearch(searchAction: SearchAction<T>, title: String): T? {
         val wanted = normalizeTitle(title)
         return baseSearch(searchAction, listOf(title)) {
-            normalizedLevenshtein.similarity(wanted, normalizeTitle(getTitle(it)))
+            titleScore(wanted, normalizeTitle(getTitle(it)))
         }
     }
 
@@ -29,8 +29,7 @@ abstract class BaseSmartSearchEngine<T>(
         val queries = getDeepSearchQueries(cleanedTitle)
 
         return baseSearch(searchAction, queries) {
-            val cleanedMangaTitle = cleanDeepSearchTitle(getTitle(it))
-            normalizedLevenshtein.similarity(cleanedTitle, cleanedMangaTitle)
+            titleScore(normalizeTitle(title), normalizeTitle(getTitle(it)))
         }
     }
 
@@ -61,6 +60,27 @@ abstract class BaseSmartSearchEngine<T>(
 
         return eligibleManga.maxByOrNull { it.distance }?.entry
     }
+
+    /**
+     * Torii: how much two normalized titles name the same work, from 0 to 1. Letters alone mislead between works
+     * with almost the same name ("O Filho Bastardo se Tornou um Invocador de Criaturas" and "… um Imperador"), so
+     * below [SAME_TITLE] a title only passes when every important word of the shorter one is in the other, or one
+     * is the start of the other (a cut name).
+     */
+    private fun titleScore(a: String, b: String): Double {
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        val letters = normalizedLevenshtein.similarity(a, b)
+        if (letters >= SAME_TITLE) return letters
+        val (shorter, longer) = if (a.length <= b.length) a to b else b to a
+        if (shorter.length >= 15 && longer.startsWith(shorter)) return SAME_TITLE
+        val shortWords = words(shorter)
+        val longWords = words(longer)
+        if (shortWords.isNotEmpty() && longWords.containsAll(shortWords) && letters >= 0.6) return SAME_TITLE
+        return 0.0
+    }
+
+    private fun words(title: String): Set<String> =
+        title.split(' ').filter { it.length >= 3 && it !in STOP_WORDS }.toSet()
 
     /** Lowercase without accents or punctuation, so "Regressão Absoluta!" and "regressao absoluta" are the same. */
     private fun normalizeTitle(title: String): String =
@@ -144,6 +164,10 @@ abstract class BaseSmartSearchEngine<T>(
 
     companion object {
         const val MIN_ELIGIBLE_THRESHOLD = 0.5
+        private const val SAME_TITLE = 0.8
+        private val STOP_WORDS = setOf(
+            "the", "and", "for", "with", "uma", "dos", "das", "nos", "nas", "por", "com", "que", "del", "los", "las",
+        )
 
         private val titleRegex = Regex("[^a-zA-Z0-9- ]")
         private val titleCyrillicRegex = Regex("[^\\p{L}0-9- ]")
