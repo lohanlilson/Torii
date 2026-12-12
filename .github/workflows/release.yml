@@ -38,14 +38,10 @@ jobs:
         id: ver
         run: echo "v=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> $GITHUB_OUTPUT
 
-      - name: Renomear APKs
+      - name: Preparar APK
         run: |
-          V=${{ steps.ver.outputs.v }}
           mkdir out
-          for f in app/build/outputs/apk/release/app-*-release.apk; do
-            abi=$(basename "$f" | sed 's/app-\(.*\)-release.apk/\1/')
-            cp "$f" "out/Torii-$V-$abi.apk"
-          done
+          cp app/build/outputs/apk/release/app-universal-release.apk out/Torii.apk
 
       - name: Publicar release
         uses: softprops/action-gh-release@v2

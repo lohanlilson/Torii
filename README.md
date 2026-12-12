@@ -6,10 +6,7 @@ Baseado no [Mihon](https://github.com/mihonapp/mihon) (v0.21.3), que é software
 
 ## Download
 
-Baixe o APK na aba [Releases](../../releases):
-
-- `Torii-x.y.z-arm64-v8a.apk` — a maioria dos celulares atuais
-- `Torii-x.y.z-universal.apk` — funciona em qualquer aparelho (arquivo maior)
+Baixe o `Torii.apk` da versão mais nova: [download direto](https://github.com/lohanlilson/Lectio/releases/latest/download/Torii.apk). Um arquivo só, funciona em qualquer celular Android 8 ou mais novo.
 
 ## Diferenças em relação ao Mihon
 
