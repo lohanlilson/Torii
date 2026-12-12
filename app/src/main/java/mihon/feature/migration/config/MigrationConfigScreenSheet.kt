@@ -63,6 +63,12 @@ fun MigrationConfigScreenSheet(
                     .verticalScroll(rememberScrollState())
                     .padding(top = MaterialTheme.padding.medium),
             ) {
+                MigrationSheetSwitchItem(
+                    title = stringResource(MR.strings.migrationConfigScreen_prioritizeByChaptersTitle),
+                    subtitle = stringResource(MR.strings.migrationConfigScreen_prioritizeByChaptersSubtitle),
+                    preference = preferences.migrationPrioritizeByChapters,
+                )
+                MigrationSheetDividerItem()
                 Text(
                     text = stringResource(MR.strings.migrationConfigScreen_dataToMigrateHeader),
                     style = MaterialTheme.typography.header,
@@ -153,11 +159,6 @@ fun MigrationConfigScreenSheet(
                     title = stringResource(MR.strings.migrationConfigScreen_deepSearchModeTitle),
                     subtitle = stringResource(MR.strings.migrationConfigScreen_deepSearchModeSubtitle),
                     preference = preferences.migrationDeepSearchMode,
-                )
-                MigrationSheetSwitchItem(
-                    title = stringResource(MR.strings.migrationConfigScreen_prioritizeByChaptersTitle),
-                    subtitle = stringResource(MR.strings.migrationConfigScreen_prioritizeByChaptersSubtitle),
-                    preference = preferences.migrationPrioritizeByChapters,
                 )
             }
             HorizontalDivider()

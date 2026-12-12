@@ -47,7 +47,6 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.source.online.HttpSource
-import eu.kanade.tachiyomi.ui.browse.migration.search.MigrateSearchScreen
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,18 +87,14 @@ class MigrationConfigScreen(private val mangaIds: Collection<Long>) : Screen() {
 
         var migrationSheetOpen by rememberSaveable { mutableStateOf(false) }
 
+        // A single manga also goes through the options and the automatic search, so it can find the source furthest
+        // ahead; searching by hand is still there from the list
         fun continueMigration(openSheet: Boolean, extraSearchQuery: String?) {
-            val mangaId = mangaIds.singleOrNull()
-            if (mangaId == null && openSheet) {
+            if (openSheet) {
                 migrationSheetOpen = true
                 return
             }
-            val screen = if (mangaId == null) {
-                MigrationListScreen(mangaIds, extraSearchQuery)
-            } else {
-                MigrateSearchScreen(mangaId)
-            }
-            navigator.replace(screen)
+            navigator.replace(MigrationListScreen(mangaIds, extraSearchQuery))
         }
 
         if (state.isLoading) {
