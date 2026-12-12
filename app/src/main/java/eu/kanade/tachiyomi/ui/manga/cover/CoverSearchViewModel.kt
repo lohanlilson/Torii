@@ -83,8 +83,10 @@ class CoverSearchViewModel(
     override suspend fun getEnabledSources(): List<Source> = super.getEnabledSources().filterNot { it.isLocal() }
 
     fun pickCover(target: Manga) {
-        val sourceName = sourceManager.get(target.source)?.name.orEmpty()
-        _coverState.value = CoverState.Confirm(target, sourceName)
+        viewModelScope.launch {
+            val sourceName = sourceManager.get(target.source)?.name.orEmpty()
+            _coverState.value = CoverState.Confirm(target, sourceName)
+        }
     }
 
     fun dismiss() {
