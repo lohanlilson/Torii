@@ -76,7 +76,8 @@ import tachiyomi.presentation.core.theme.ToriiDisplayFont
 /**
  * Torii: aba "Para você" do Explorar, montada a partir do que o usuário lê.
  * - "Porque você lê X": recomendações do AniList para os títulos lidos por último.
- * - "Em alta em <fonte>": populares da fonte com mais títulos na estante.
+ * - "Destaques em <gêneros>": os mais bem avaliados do AniList nos gêneros favoritos.
+ * - "Em alta em <fonte>": populares de várias fontes, primeiro as com mais títulos na estante.
  */
 @Composable
 fun Screen.forYouTab(): TabContent {
@@ -106,12 +107,15 @@ data class Recommendation(val title: String, val coverUrl: String?)
 data class RecommendationGroup(val because: String, val items: List<Recommendation>)
 
 @Immutable
+data class PopularGroup(val sourceName: String, val items: List<Manga>)
+
+@Immutable
 data class ForYouState(
     val loading: Boolean = true,
     val favoriteGenres: List<String> = emptyList(),
     val groups: List<RecommendationGroup> = emptyList(),
-    val popularSource: String? = null,
-    val popular: List<Manga> = emptyList(),
+    val genreGroup: RecommendationGroup? = null,
+    val popular: List<PopularGroup> = emptyList(),
 )
 
 @Inject
@@ -162,27 +166,31 @@ class ForYouViewModel(
                         ?.trim()
                 }
 
+            // Many titles in Portuguese aren't found on AniList, so more are tried to fill the groups
             val seeds = library
                 .sortedByDescending { it.lastRead?.toEpochMilliseconds() ?: it.manga.favoriteAt?.toEpochMilliseconds() ?: 0L }
-                .take(3)
+                .take(MAX_SEEDS)
                 .map { it.manga.title }
 
-            val groups = seeds.map { seed ->
+            val groupsAsync = seeds.map { seed ->
                 async {
                     val recs = fetchRecommendations(seed)
                         .filter { it.title.lowercase() !in libraryTitles }
                     if (recs.isEmpty()) null else RecommendationGroup(seed, recs)
                 }
-            }.awaitAll().filterNotNull()
-
-            val (sourceName, popular) = fetchPopular(library.groupingBy { it.manga.source }.eachCount())
+            }
+            val genreAsync = async {
+                val recs = fetchByGenres(genres).filter { it.title.lowercase() !in libraryTitles }
+                if (recs.isEmpty()) null else RecommendationGroup(genres.take(2).joinToString(" e "), recs)
+            }
+            val popularAsync = async { fetchPopular(library.groupingBy { it.manga.source }.eachCount(), libraryTitles) }
 
             _state.value = ForYouState(
                 loading = false,
                 favoriteGenres = genres,
-                groups = groups,
-                popularSource = sourceName,
-                popular = popular,
+                groups = groupsAsync.awaitAll().filterNotNull().take(MAX_GROUPS),
+                genreGroup = genreAsync.await(),
+                popular = popularAsync.await(),
             )
         }
     }
@@ -217,31 +225,138 @@ class ForYouViewModel(
         }
     }
 
-    private suspend fun fetchPopular(countBySource: Map<Long, Int>): Pair<String?, List<Manga>> =
-        withContext(Dispatchers.IO) {
-            val loaded = runCatching { extensionManager.getLoadedExtensions() }.getOrDefault(emptyList())
-            for (sourceId in countBySource.entries.sortedByDescending { it.value }.map { it.key }) {
-                val source = sourceManager.get(sourceId) as? CatalogueSource ?: continue
-                val warning = loaded.find { ext -> ext.sources.any { it.id == sourceId } }?.contentWarning
-                if (!allowAdult && warning == mihon.domain.extension.model.ContentWarning.NSFW) continue
-                try {
-                    val page = source.getPopularManga(1)
-                    val candidates = page.mangas
-                        .filter { allowAdult || !looksAdult(it.genre?.split(",")?.map(String::trim), it.title) }
-                        .take(15)
-                    val mangas = networkToLocalManga(candidates.map { it.toDomainManga(source.id) })
-                    if (mangas.isNotEmpty()) return@withContext source.name to mangas
-                } catch (_: Exception) {
-                    continue
-                }
+    /**
+     * Popular titles from several sources: first the ones with the most titles on the shelf, then the other installed
+     * sources, until [MAX_POPULAR_SOURCES] answer. A title shown in one row or already on the shelf is left out.
+     */
+    private suspend fun fetchPopular(
+        countBySource: Map<Long, Int>,
+        libraryTitles: Set<String>,
+    ): List<PopularGroup> = withContext(Dispatchers.IO) {
+        val loaded = runCatching { extensionManager.getLoadedExtensions() }.getOrDefault(emptyList())
+        val enabledLanguages = sourcePreferences.enabledLanguages.get()
+        val disabled = sourcePreferences.disabledSources.get()
+        val shelfSources = countBySource.entries.sortedByDescending { it.value }.map { it.key }
+        val otherSources = loaded.flatMap { it.sources }
+            .filter { it.lang in enabledLanguages && "${it.id}" !in disabled }
+            .map { it.id }
+        val candidates = (shelfSources + otherSources).distinct()
+            .mapNotNull { sourceManager.get(it) as? CatalogueSource }
+            .filter { source ->
+                val warning = loaded.find { ext -> ext.sources.any { it.id == source.id } }?.contentWarning
+                allowAdult || warning != mihon.domain.extension.model.ContentWarning.NSFW
             }
-            null to emptyList()
+
+        val seen = libraryTitles.toMutableSet()
+        val groups = mutableListOf<PopularGroup>()
+        // A few sources at a time, so slow or broken ones don't hold the tab
+        for (batch in candidates.chunked(MAX_POPULAR_SOURCES)) {
+            val pages = batch.map { source ->
+                async {
+                    runCatching {
+                        source to source.getPopularManga(1).mangas
+                            .filter { allowAdult || !looksAdult(it.genre?.split(",")?.map(String::trim), it.title) }
+                    }.getOrNull()
+                }
+            }.awaitAll().filterNotNull()
+            for ((source, mangas) in pages) {
+                if (groups.size >= MAX_POPULAR_SOURCES) break
+                val fresh = mangas.filter { seen.add(it.title.lowercase()) }.take(15)
+                if (fresh.isEmpty()) continue
+                val local = runCatching { networkToLocalManga(fresh.map { it.toDomainManga(source.id) }) }
+                    .getOrDefault(emptyList())
+                if (local.isNotEmpty()) groups += PopularGroup(source.name, local)
+            }
+            if (groups.size >= MAX_POPULAR_SOURCES) break
         }
+        groups
+    }
+
+    /**
+     * The best rated titles on AniList in the favorite genres. "Manhwa", "Manhua" and "Mangá" pick the country instead
+     * of a genre.
+     */
+    private suspend fun fetchByGenres(favorites: List<String>): List<Recommendation> = withContext(Dispatchers.IO) {
+        val keys = favorites.map { it.lowercase() }
+        val anilistGenres = keys.mapNotNull { GENRE_MAP[it] }.distinct().take(2)
+        val country = keys.firstNotNullOfOrNull { COUNTRY_MAP[it] }
+        if (anilistGenres.isEmpty() && country == null) return@withContext emptyList()
+        try {
+            val body = buildJsonObject {
+                put("query", ANILIST_GENRE_QUERY)
+                putJsonObject("variables") {
+                    put("genres", JsonArray(anilistGenres.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+                    if (country != null) put("country", country)
+                    // Left out when +18 is on, so both kinds come
+                    if (!allowAdult) put("adult", false)
+                }
+            }.toString().toRequestBody("application/json".toMediaType())
+            val response = network.client.newCall(POST("https://graphql.anilist.co", body = body)).awaitSuccess()
+            val root = json.parseToJsonElement(response.body.string()).jsonObject
+            val media = root["data"]?.jsonObject
+                ?.get("Page")?.jsonObject
+                ?.get("media")?.jsonArray ?: JsonArray(emptyList())
+            media.mapNotNull { node ->
+                val item = node as? JsonObject ?: return@mapNotNull null
+                val titles = item["title"]?.jsonObject
+                val name = titles?.get("english")?.jsonPrimitive?.contentOrNullSafe()
+                    ?: titles?.get("romaji")?.jsonPrimitive?.contentOrNullSafe()
+                    ?: return@mapNotNull null
+                val cover = item["coverImage"]?.jsonObject?.get("large")?.jsonPrimitive?.contentOrNullSafe()
+                val genres = item["genres"]?.let { it as? JsonArray }
+                    ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullSafe() }
+                if (!allowAdult && looksAdult(genres)) return@mapNotNull null
+                Recommendation(name, cover)
+            }.distinctBy { it.title.lowercase() }.take(15)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
 
     private fun kotlinx.serialization.json.JsonPrimitive.contentOrNullSafe(): String? =
         if (this is kotlinx.serialization.json.JsonNull) null else content.takeIf { it.isNotBlank() }
 
     companion object {
+        private const val MAX_SEEDS = 8
+        private const val MAX_GROUPS = 3
+        private const val MAX_POPULAR_SOURCES = 4
+
+        private val GENRE_MAP = mapOf(
+            "ação" to "Action", "acao" to "Action", "action" to "Action",
+            "aventura" to "Adventure", "adventure" to "Adventure",
+            "comédia" to "Comedy", "comedia" to "Comedy", "comedy" to "Comedy",
+            "drama" to "Drama",
+            "fantasia" to "Fantasy", "fantasy" to "Fantasy",
+            "terror" to "Horror", "horror" to "Horror",
+            "mistério" to "Mystery", "misterio" to "Mystery", "mystery" to "Mystery",
+            "psicológico" to "Psychological", "psicologico" to "Psychological", "psychological" to "Psychological",
+            "romance" to "Romance",
+            "ficção científica" to "Sci-Fi", "ficcao cientifica" to "Sci-Fi", "sci-fi" to "Sci-Fi",
+            "slice of life" to "Slice of Life", "cotidiano" to "Slice of Life",
+            "esporte" to "Sports", "esportes" to "Sports", "sports" to "Sports",
+            "sobrenatural" to "Supernatural", "supernatural" to "Supernatural",
+            "suspense" to "Thriller", "thriller" to "Thriller",
+            "mecha" to "Mecha",
+            "música" to "Music", "musica" to "Music", "music" to "Music",
+        )
+
+        private val COUNTRY_MAP = mapOf(
+            "manhwa" to "KR", "webtoon" to "KR",
+            "manhua" to "CN",
+            "mangá" to "JP", "manga" to "JP",
+        )
+
+        private val ANILIST_GENRE_QUERY = """
+            query (${'$'}genres: [String], ${'$'}country: CountryCode, ${'$'}adult: Boolean) {
+              Page(perPage: 20) {
+                media(type: MANGA, genre_in: ${'$'}genres, countryOfOrigin: ${'$'}country, isAdult: ${'$'}adult,
+                      sort: [TRENDING_DESC, SCORE_DESC]) {
+                  title { romaji english } coverImage { large } genres
+                }
+              }
+            }
+        """.trimIndent()
+
         private val ADULT_KEYWORDS = listOf("hentai", "smut", "adult", "adulto", "+18", "18+", "pornô", "porn", "erótico", "erotico")
 
         private val ANILIST_QUERY = """
@@ -269,7 +384,7 @@ private fun ForYouContent(
         }
         return
     }
-    val empty = state.groups.isEmpty() && state.popular.isEmpty()
+    val empty = state.groups.isEmpty() && state.genreGroup == null && state.popular.isEmpty()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -297,14 +412,27 @@ private fun ForYouContent(
                 }
             }
         }
-        if (state.popular.isNotEmpty()) {
-            item { Header("Em alta em ${state.popularSource}") }
+        state.genreGroup?.let { group ->
+            item { Header("Destaques em ${group.because}") }
             item {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(state.popular, key = { it.id }) { manga ->
+                    items(group.items, key = { it.title }) { rec ->
+                        CoverItem(cover = rec.coverUrl, title = rec.title) { onSearch(rec.title) }
+                    }
+                }
+            }
+        }
+        state.popular.forEach { group ->
+            item { Header("Em alta em ${group.sourceName}") }
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(group.items, key = { it.id }) { manga ->
                         CoverItem(cover = manga.asMangaCover(), title = manga.title) { onOpenManga(manga.id) }
                     }
                 }

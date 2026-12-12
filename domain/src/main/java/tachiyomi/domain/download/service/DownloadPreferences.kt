@@ -19,23 +19,23 @@ class DownloadPreferences(
 
     val saveChaptersAsCBZ: Preference<Boolean> = preferenceStore.getBoolean("save_chapter_as_cbz", true)
 
-    val autoDownloadWhileReading: Preference<Int> = preferenceStore.getInt("auto_download_while_reading", 0)
+    val autoDownloadWhileReading: Preference<Int> = preferenceStore.getInt("auto_download_while_reading", 10)
 
-    val removeAfterReadSlots: Preference<Int> = preferenceStore.getInt("remove_after_read_slots", -1)
+    val removeAfterReadSlots: Preference<Int> = preferenceStore.getInt("remove_after_read_slots", 0)
 
     val removeAfterMarkedAsRead: Preference<Boolean> = preferenceStore.getBoolean(
         "pref_remove_after_marked_as_read_key",
-        false,
+        true,
     )
 
-    val removeBookmarkedChapters: Preference<Boolean> = preferenceStore.getBoolean("pref_remove_bookmarked", false)
+    val removeBookmarkedChapters: Preference<Boolean> = preferenceStore.getBoolean("pref_remove_bookmarked", true)
 
     val removeExcludeCategories: Preference<Set<String>> = preferenceStore.getStringSet(
         REMOVE_EXCLUDE_CATEGORIES_PREF_KEY,
         emptySet(),
     )
 
-    val downloadNewChapters: Preference<Boolean> = preferenceStore.getBoolean("download_new", false)
+    val downloadNewChapters: Preference<Boolean> = preferenceStore.getBoolean("download_new", true)
 
     val downloadNewChapterCategories: Preference<Set<String>> = preferenceStore.getStringSet(
         DOWNLOAD_NEW_CATEGORIES_PREF_KEY,

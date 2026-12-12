@@ -106,7 +106,7 @@ class MoreViewModel(
                 _stats.value = eu.kanade.presentation.more.YouStats(
                     chapters = library.sumOf { it.readCount },
                     titles = library.size,
-                    hours = duration / 3_600_000L,
+                    minutesRead = duration / 60_000L,
                 )
             } catch (_: Exception) {
             }

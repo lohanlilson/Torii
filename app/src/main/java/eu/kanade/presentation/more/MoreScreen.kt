@@ -168,8 +168,24 @@ fun MoreScreen(
 data class YouStats(
     val chapters: Long = 0,
     val titles: Int = 0,
-    val hours: Long = 0,
+    val minutesRead: Long = 0,
 )
+
+/**
+ * The reading time as it reads best: minutes under an hour, then hours with one decimal under ten.
+ * Only the time with a chapter open in the reader counts.
+ */
+private fun formatReadTime(minutes: Long, numberFormat: java.text.NumberFormat): Pair<String, String> = when {
+    minutes < 60 -> "$minutes min" to "de leitura"
+    minutes < 600 -> {
+        val hours = minutes / 60.0
+        val text = java.text.NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag("pt-BR")).apply {
+            maximumFractionDigits = 1
+        }.format(hours)
+        "$text h" to "de leitura"
+    }
+    else -> "${numberFormat.format(minutes / 60)} h" to "de leitura"
+}
 
 @Composable
 private fun YouHeader(stats: YouStats) {
@@ -195,7 +211,7 @@ private fun YouHeader(stats: YouStats) {
             listOf(
                 numberFormat.format(stats.chapters) to "capítulos lidos",
                 numberFormat.format(stats.titles) to "títulos na estante",
-                numberFormat.format(stats.hours) to "horas lidas",
+                formatReadTime(stats.minutesRead, numberFormat),
             ).forEach { (value, label) ->
                 androidx.compose.foundation.layout.Column(
                     modifier = Modifier.weight(1f),
