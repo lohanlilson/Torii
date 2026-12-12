@@ -14,6 +14,8 @@ Baixe o APK na aba [Releases](../../releases):
 ## Diferenças em relação ao Mihon
 
 - Nome, ícone e pacote próprios (`com.lohanlilson.lectio`): instala ao lado do Mihon (o identificador interno continua o da primeira versão, Lectio, para as atualizações instalarem por cima)
+- Já vem com o repositório de extensões Keiyoushi (adicionado na primeira abertura)
+- Mostra só fontes e extensões em português do Brasil (dá para ligar outros idiomas no filtro de idiomas)
 - Sem telemetria (Firebase/Crashlytics desligados)
 - Sem verificação de atualização do Mihon
 
