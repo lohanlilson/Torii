@@ -115,8 +115,9 @@ fun MangaCoverDialog(
                                             !manga.favorite && !manga.isLocal() -> {
                                                 onEditClick(EditCoverAction.ADD_TO_LIBRARY)
                                             }
-                                            isCustomCover -> expanded = true
-                                            else -> onEditClick(EditCoverAction.EDIT)
+                                            // Local manga have no source to search covers in
+                                            manga.isLocal() && !isCustomCover -> onEditClick(EditCoverAction.EDIT)
+                                            else -> expanded = true
                                         }
                                     },
                                 ) {
@@ -130,20 +131,31 @@ fun MangaCoverDialog(
                                     onDismissRequest = { expanded = false },
                                     offset = DpOffset(8.dp, 0.dp),
                                 ) {
+                                    if (!manga.isLocal()) {
+                                        DropdownMenuItem(
+                                            text = { Text(text = stringResource(MR.strings.cover_from_sources)) },
+                                            onClick = {
+                                                onEditClick(EditCoverAction.FROM_SOURCES)
+                                                expanded = false
+                                            },
+                                        )
+                                    }
                                     DropdownMenuItem(
-                                        text = { Text(text = stringResource(MR.strings.action_edit)) },
+                                        text = { Text(text = stringResource(MR.strings.cover_from_device)) },
                                         onClick = {
                                             onEditClick(EditCoverAction.EDIT)
                                             expanded = false
                                         },
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(text = stringResource(MR.strings.action_delete)) },
-                                        onClick = {
-                                            onEditClick(EditCoverAction.DELETE)
-                                            expanded = false
-                                        },
-                                    )
+                                    if (isCustomCover) {
+                                        DropdownMenuItem(
+                                            text = { Text(text = stringResource(MR.strings.action_delete)) },
+                                            onClick = {
+                                                onEditClick(EditCoverAction.DELETE)
+                                                expanded = false
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }

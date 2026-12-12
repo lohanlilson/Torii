@@ -1095,4 +1095,11 @@
     <string name="donationCampaign.paragraph3">Regardless, Mihon will continue to be maintained by me and the volunteers, and it will stay open source.</string>
     <string name="donationCampaign.contactPlatform">Discord</string>
     <string name="donationCampaign.dismiss">Dismiss</string>
+    <string name="cover_from_sources">Search other sources</string>
+    <string name="cover_from_device">Pick from device</string>
+    <string name="cover_search_confirm_title">Use this cover?</string>
+    <string name="cover_search_current">Current</string>
+    <string name="cover_search_use">Use cover</string>
+    <string name="cover_search_saving">Downloading the cover…</string>
+    <string name="cover_search_failed">Couldn\'t download this cover</string>
 </resources>

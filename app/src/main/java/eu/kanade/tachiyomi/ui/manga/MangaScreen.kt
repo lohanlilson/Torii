@@ -44,6 +44,7 @@ import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.manga.cover.CoverSearchScreen
 import eu.kanade.tachiyomi.ui.manga.notes.MangaNotesScreen
 import eu.kanade.tachiyomi.ui.manga.track.TrackInfoDialogHomeScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
@@ -268,6 +269,10 @@ class MangaScreen(
                         onEditClick = {
                             when (it) {
                                 EditCoverAction.EDIT -> getContent.launch("image/*")
+                                EditCoverAction.FROM_SOURCES -> {
+                                    onDismissRequest()
+                                    navigator.push(CoverSearchScreen(mangaId))
+                                }
                                 EditCoverAction.DELETE -> vm.deleteCustomCover(context)
                                 EditCoverAction.ADD_TO_LIBRARY -> vm.addToLibraryWarning(context)
                             }
