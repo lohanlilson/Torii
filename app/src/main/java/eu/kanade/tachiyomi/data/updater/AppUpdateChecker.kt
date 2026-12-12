@@ -36,13 +36,8 @@ class AppUpdateChecker(
     }
 }
 
-val GITHUB_REPO: String by lazy {
-    if (isNightlyBuildType) {
-        "mihonapp/mihon-preview"
-    } else {
-        "mihonapp/mihon"
-    }
-}
+// Torii: atualizações vêm do GitHub do próprio Torii
+const val GITHUB_REPO: String = "lohanlilson/Lectio"
 
 val RELEASE_TAG: String by lazy {
     if (isNightlyBuildType) {

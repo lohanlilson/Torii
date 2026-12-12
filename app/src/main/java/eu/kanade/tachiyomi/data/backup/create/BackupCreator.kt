@@ -166,7 +166,7 @@ class BackupCreator(
     }
 
     companion object {
-        private const val MAX_AUTO_BACKUPS: Int = 4
+        private const val MAX_AUTO_BACKUPS: Int = 5
         private val FILENAME_REGEX = """${BuildConfig.APPLICATION_ID}_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}.tachibk""".toRegex()
 
         fun getFilename(): String {

@@ -34,19 +34,11 @@ class TrackerManager {
     val mangaBaka = MangaBaka(11L)
     val comick = Comick(12L)
 
-    val trackers = listOf(
-        mangaBaka,
-        myAnimeList,
+    // Torii: só os rastreadores mais usados
+    val trackers = listOf<BaseTracker>(
         aniList,
-        kitsu,
-        shikimori,
-        bangumi,
-        komga,
+        myAnimeList,
         mangaUpdates,
-        kavita,
-        suwayomi,
-        hikka,
-        comick,
     )
 
     fun loggedInTrackers() = trackers.filter { it.isLoggedIn }

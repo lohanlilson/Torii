@@ -823,7 +823,11 @@ class ReaderViewModel(
      * Returns the viewer position used by this manga or the default one.
      */
     fun getMangaReadingMode(resolveDefault: Boolean = true): Int {
-        val default = readerPreferences.defaultReadingMode.get()
+        val default = if (manga?.isLongStrip() == true) {
+            ReadingMode.WEBTOON.flagValue
+        } else {
+            readerPreferences.defaultReadingMode.get()
+        }
         val readingMode = ReadingMode.fromPreference(manga?.readingMode?.toInt())
         return when {
             resolveDefault && readingMode == ReadingMode.DEFAULT -> default
@@ -1147,3 +1151,13 @@ class ReaderViewModel(
 }
 
 private val PROGRESS_SAVE_DELAY = 2.seconds
+
+/**
+ * Torii: manhwa, manhua e webtoon abrem em rolagem vertical por padrão.
+ */
+private val LONG_STRIP_KEYWORDS = listOf("manhwa", "manhua", "webtoon", "long strip", "tira longa", "full color")
+
+private fun Manga.isLongStrip(): Boolean {
+    val tags = genre.orEmpty().map { it.lowercase() }
+    return tags.any { tag -> LONG_STRIP_KEYWORDS.any { it in tag } }
+}

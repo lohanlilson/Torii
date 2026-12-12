@@ -50,3 +50,4 @@ jobs:
           name: Torii ${{ steps.ver.outputs.v }}
           target_commitish: ${{ github.sha }}
           files: out/*.apk
+          body_path: CHANGELOG_TORII.md

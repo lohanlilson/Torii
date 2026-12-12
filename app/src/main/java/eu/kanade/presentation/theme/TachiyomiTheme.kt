@@ -25,6 +25,8 @@ import eu.kanade.presentation.theme.colorscheme.TokyoNightColorScheme
 import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
 import mihon.app.di.appGraph
+import tachiyomi.presentation.core.theme.ToriiShapes
+import tachiyomi.presentation.core.theme.ToriiTypography
 
 @Composable
 fun TachiyomiTheme(
@@ -65,6 +67,8 @@ private fun BaseTachiyomiTheme(
                 isAmoled = isAmoled,
             )
         },
+        typography = ToriiTypography,
+        shapes = ToriiShapes,
         content = content,
     )
 }
