@@ -18,6 +18,7 @@ import androidx.work.workDataOf
 import com.hippo.unifile.UniFile
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
+import eu.kanade.tachiyomi.data.backup.cloud.CloudBackup
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.cancelNotification
@@ -54,8 +55,10 @@ class BackupCreateWorker(private val context: Context, workerParams: WorkerParam
 
         if (isAutoBackup && BackupRestoreWorker.isRunning(context.workManager)) return Result.retry()
 
+        // Without a storage folder, automatic backups still happen inside the app, so the Google account gets one
         val uri = inputData.getString(LOCATION_URI_KEY)?.toUri()
             ?: withContext(Dispatchers.IO) { getAutomaticBackupLocation() }
+            ?: Uri.fromFile(CloudBackup.localBackupDir(context)).takeIf { isAutoBackup }
             ?: return Result.failure()
 
         setForegroundSafely()
@@ -67,6 +70,7 @@ class BackupCreateWorker(private val context: Context, workerParams: WorkerParam
             val location =
                 withContext(Dispatchers.IO) {
                     backupCreatorFactory.create(isAutoBackup = isAutoBackup).backup(uri, options)
+                        .also { CloudBackup.store(context, it.toUri()) }
                 }
             if (!isAutoBackup) {
                 notifier.showBackupComplete(UniFile.fromUri(context, location.toUri())!!)

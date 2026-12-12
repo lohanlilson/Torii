@@ -271,6 +271,12 @@ object SettingsDataScreen : SearchableSettings {
                     },
                 ),
                 Preference.PreferenceItem.InfoPreference(
+                    "Cópia na conta Google: o backup mais recente também vai para o backup do Android na sua " +
+                        "conta Google (uma vez por dia, no Wi-Fi e carregando). Ao instalar o Torii de novo, " +
+                        "depois de formatar ou num celular novo, ele oferece restaurar. Confira se o backup do " +
+                        "celular está ligado em Configurações > Google > Backup.",
+                ),
+                Preference.PreferenceItem.InfoPreference(
                     stringResource(MR.strings.backup_info) + "\n\n" +
                         stringResource(MR.strings.last_auto_backup_info, relativeTimeSpanString(lastAutoBackup)),
                 ),
