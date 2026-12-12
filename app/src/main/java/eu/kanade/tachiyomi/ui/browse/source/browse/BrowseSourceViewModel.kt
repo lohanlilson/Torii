@@ -48,10 +48,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.category.interactor.SetMangaCategoriesMarkingCompleted
+import mihon.domain.source.interactor.UpdateMangaFromRemote
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
@@ -79,6 +81,8 @@ class BrowseSourceViewModel(
     private val getManga: GetManga,
     private val updateManga: UpdateManga,
     private val addTracks: AddTracks,
+    private val getChaptersByMangaId: GetChaptersByMangaId,
+    private val updateMangaFromRemote: UpdateMangaFromRemote,
     getIncognitoState: GetIncognitoState,
 ) : ViewModel() {
 
@@ -248,6 +252,15 @@ class BrowseSourceViewModel(
             }
 
             updateManga.await(update)
+
+            // Torii: a manga added from the source gets its chapter list right away
+            if (!manga.favorite) {
+                runCatching {
+                    if (getChaptersByMangaId.await(manga.id).isEmpty()) {
+                        updateMangaFromRemote(manga.copy(favoriteAt = Clock.System.now()), fetchChapters = true)
+                    }
+                }
+            }
         }
     }
 

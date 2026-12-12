@@ -1,7 +1,7 @@
-## Concluídos marcados como lidos
+## Adicionar sem baixar tudo
 
-- Ao adicionar um mangá na categoria "Concluídos", ou mover um da estante para ela, todos os capítulos são marcados como lidos
-- Funciona também ao adicionar direto da fonte, sem abrir o mangá: o Torii busca os capítulos antes de marcar
-- Vale para categorias chamadas Concluídos, Completos, Finalizados ou Lidos
+- Ao adicionar um mangá direto da fonte, a lista de capítulos já é buscada na hora
+- Na primeira busca de capítulos de um mangá, nada é baixado automaticamente: dá tempo de marcar até onde você leu em outro lugar e só depois pedir os downloads
+- Dali em diante, os capítulos novos que saírem continuam sendo baixados automaticamente, como antes
 
 Baixe o `Torii.apk` abaixo.

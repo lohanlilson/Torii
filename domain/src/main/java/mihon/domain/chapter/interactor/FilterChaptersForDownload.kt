@@ -37,9 +37,14 @@ class FilterChaptersForDownload(
             return emptyList()
         }
 
+        val allChapters = getChaptersByMangaId.await(manga.id)
+        // Torii: on the first fetch every chapter is new. The manga may have been read elsewhere, so nothing is
+        // downloaded until the user marks where they stopped and asks for it
+        if (newChapters.size >= allChapters.size) return emptyList()
+
         if (!downloadPreferences.downloadNewUnreadChaptersOnly.get()) return newChapters
 
-        val readChapterNumbers = getChaptersByMangaId.await(manga.id)
+        val readChapterNumbers = allChapters
             .asSequence()
             .filter { it.read && it.isRecognizedNumber }
             .map { it.chapterNumber }
