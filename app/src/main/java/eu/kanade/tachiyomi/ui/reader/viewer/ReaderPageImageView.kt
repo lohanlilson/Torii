@@ -76,6 +76,18 @@ open class ReaderPageImageView @JvmOverloads constructor(
     var pageBackground: Drawable? = null
 
     @CallSuper
+    /**
+     * Torii: true quando a imagem carregada é uma tira longa (bem mais alta que larga).
+     */
+    protected fun loadedImageIsTall(): Boolean {
+        val (w, h) = when (val v = pageView) {
+            is SubsamplingScaleImageView -> v.sWidth to v.sHeight
+            is android.widget.ImageView -> (v.drawable?.intrinsicWidth ?: 0) to (v.drawable?.intrinsicHeight ?: 0)
+            else -> 0 to 0
+        }
+        return w > 0 && h > w * 2.2
+    }
+
     open fun onImageLoaded() {
         onImageLoaded?.invoke()
         background = pageBackground

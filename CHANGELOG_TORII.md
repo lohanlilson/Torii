@@ -1,8 +1,6 @@
-## Novidades
+## Correção
 
-- O app volta a abrir direto na **Estante**; a aba Início saiu
-- Menu: Estante, Novidades, Explorar e Você
-- **+18 desligado por padrão.** Extensões mistas continuam aparecendo; para ver as +18, ligue em Configurações → Explorar
-- A aba **Para você** respeita essa opção: sem sugestões +18 do AniList e sem populares de fontes +18
+- Webtoons e manhwas em tira longa que abriam no modo paginado (da direita para a esquerda) agora mudam sozinhos para rolagem vertical assim que o capítulo carrega. O app reconhece pelas próprias páginas (bem mais altas que largas), mesmo quando a fonte não informa o gênero
+- Se você escolheu um modo de leitura na mão para o título, ele é respeitado
 
 Baixe o `Torii.apk` abaixo.

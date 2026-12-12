@@ -125,6 +125,23 @@ class ReaderActivity : BaseActivity() {
     lateinit var binding: ReaderActivityBinding
 
     val viewModel by viewModels<ReaderViewModel> { graph.viewModelFactory }
+
+    // Torii: tira longa aberta no modo paginado vira rolagem vertical automaticamente
+    private var toriiAutoWebtoonDone = false
+    private var toriiTallPages = 0
+
+    fun onTallPageDetected() {
+        if (toriiAutoWebtoonDone) return
+        // Duas páginas longas evitam trocar o modo por causa de uma página de créditos isolada
+        if (++toriiTallPages < 2) return
+        val manga = viewModel.manga ?: return
+        if (ReadingMode.fromPreference(manga.viewerFlags.toInt() and ReadingMode.MASK) != ReadingMode.DEFAULT) return
+        val current = ReadingMode.fromPreference(viewModel.getMangaReadingMode())
+        if (current == ReadingMode.WEBTOON || current == ReadingMode.CONTINUOUS_VERTICAL) return
+        toriiAutoWebtoonDone = true
+        viewModel.setMangaReadingMode(ReadingMode.WEBTOON)
+        toast("Tira longa: abrindo em rolagem vertical")
+    }
     private var assistUrl: String? = null
 
     /**
