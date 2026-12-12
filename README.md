@@ -10,6 +10,8 @@ Baixe o `Torii.apk` da versão mais nova: [download direto](https://github.com/l
 
 ## O que o Torii tem
 
+- Menu próprio com Início (continuar lendo e capítulos novos), Estante, Explorar e Você
+- Aba "Para você" com sugestões baseadas no que você lê
 - Visual próprio de inspiração japonesa (papel washi no claro, nanquim no escuro, destaques em carmim)
 - Já vem com o repositório de extensões Keiyoushi e mostra só as fontes em português do Brasil
 - Manhwa, manhua e webtoon abrem em rolagem vertical

@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">Torii</string>
     <string name="theme_torii" translatable="false">Torii</string>
+    <string name="torii_for_you" translatable="false">Para você</string>
 
     <!-- Generic strings -->
     <string name="on">On</string>

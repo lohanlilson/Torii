@@ -51,6 +51,19 @@ import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 
+// Torii: barra de navegação cor de nanquim nos dois modos
+private val ToriiNavBarColor = androidx.compose.ui.graphics.Color(0xFF1D1A2E)
+private val ToriiNavContentColor = androidx.compose.ui.graphics.Color(0xFFB9B2C4)
+private val ToriiItemColors = androidx.compose.material3.NavigationItemColors(
+    selectedIconColor = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+    selectedTextColor = androidx.compose.ui.graphics.Color(0xFFF6F1E7),
+    selectedIndicatorColor = androidx.compose.ui.graphics.Color(0xFFA61E2E),
+    unselectedIconColor = ToriiNavContentColor,
+    unselectedTextColor = ToriiNavContentColor,
+    disabledIconColor = androidx.compose.ui.graphics.Color(0xFF6B6577),
+    disabledTextColor = androidx.compose.ui.graphics.Color(0xFF6B6577),
+)
+
 object HomeScreen : Screen() {
 
     private val librarySearchEvent = Channel<String>()
@@ -63,10 +76,10 @@ object HomeScreen : Screen() {
     @Suppress("ConstPropertyName")
     private const val TabNavigatorKey = "HomeTabs"
 
+    // Torii: Início, Estante, Explorar e Você
     private val TABS = listOf(
+        ToriiHomeTab,
         LibraryTab,
-        UpdatesTab,
-        HistoryTab,
         BrowseTab,
         MoreTab,
     )
@@ -75,7 +88,7 @@ object HomeScreen : Screen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         TabNavigator(
-            tab = LibraryTab,
+            tab = ToriiHomeTab,
             key = TabNavigatorKey,
         ) { tabNavigator ->
             // Provide usable navigator to content screen
@@ -102,8 +115,10 @@ object HomeScreen : Screen() {
                     navigationSuiteType = navigationSuiteType,
                     state = navigationSuiteState,
                     navigationSuiteColors = NavigationSuiteDefaults.colors(
-                        navigationRailContainerColor = MaterialTheme.colorScheme
-                            .surfaceColorAtElevation(3.dp),
+                        navigationBarContainerColor = ToriiNavBarColor,
+                        navigationBarContentColor = ToriiNavContentColor,
+                        navigationRailContainerColor = ToriiNavBarColor,
+                        navigationRailContentColor = ToriiNavContentColor,
                     ),
                     navigationItemVerticalArrangement = Arrangement.Center,
                     navigationItems = {
@@ -129,7 +144,7 @@ object HomeScreen : Screen() {
 
             val goToLibraryTab = { tabNavigator.current = LibraryTab }
 
-            BackHandler(enabled = tabNavigator.current != LibraryTab, onBack = goToLibraryTab)
+            BackHandler(enabled = tabNavigator.current != ToriiHomeTab, onBack = { tabNavigator.current = ToriiHomeTab })
 
             LaunchedEffect(Unit) {
                 launch {
@@ -199,6 +214,7 @@ object HomeScreen : Screen() {
                 )
             },
             badge = tabBadge(tab),
+            colors = ToriiItemColors,
         )
     }
 

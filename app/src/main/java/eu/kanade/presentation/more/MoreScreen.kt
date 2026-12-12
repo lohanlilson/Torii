@@ -1,5 +1,14 @@
 package eu.kanade.presentation.more
 
+import mihon.icons.materialsymbols.rounded.Schedule
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
@@ -28,6 +37,8 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun MoreScreen(
+    stats: YouStats,
+    onClickHistory: () -> Unit,
     downloadQueueStateProvider: () -> DownloadQueueState,
     downloadedOnly: Boolean,
     onDownloadedOnlyChange: (Boolean) -> Unit,
@@ -45,9 +56,12 @@ fun MoreScreen(
 
     Scaffold { contentPadding ->
         ScrollbarLazyColumn(contentPadding = contentPadding) {
+            item { YouHeader(stats) }
             item {
-                LogoHeader(
-                    iconPadding = PaddingValues(vertical = 32.dp),
+                TextPreferenceWidget(
+                    title = stringResource(MR.strings.label_recent_manga),
+                    icon = MaterialSymbols.Rounded.Schedule,
+                    onPreferenceClick = onClickHistory,
                 )
             }
             item {
@@ -137,6 +151,68 @@ fun MoreScreen(
                     icon = MaterialSymbols.Rounded.Info,
                     onPreferenceClick = onClickAbout,
                 )
+            }
+            item {
+                TextPreferenceWidget(
+                    title = "Ajuda",
+                    icon = MaterialSymbols.AutoMirroredRounded.Help,
+                    onPreferenceClick = { uriHandler.openUri("https://github.com/lohanlilson/Torii/blob/main/AJUDA.md") },
+                )
+            }
+        }
+    }
+}
+
+/** Torii: números de leitura mostrados no topo da tela "Você". */
+@androidx.compose.runtime.Immutable
+data class YouStats(
+    val chapters: Long = 0,
+    val titles: Int = 0,
+    val hours: Long = 0,
+)
+
+@Composable
+private fun YouHeader(stats: YouStats) {
+    val numberFormat = androidx.compose.runtime.remember { java.text.NumberFormat.getIntegerInstance() }
+    androidx.compose.foundation.layout.Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(androidx.compose.ui.graphics.Color(0xFFA61E2E))
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+    ) {
+        Text(
+            text = "Você",
+            color = androidx.compose.ui.graphics.Color(0xFFF6F1E7),
+            fontFamily = tachiyomi.presentation.core.theme.ToriiDisplayFont,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+            fontSize = 28.sp,
+        )
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+        ) {
+            listOf(
+                numberFormat.format(stats.chapters) to "capítulos lidos",
+                numberFormat.format(stats.titles) to "títulos na estante",
+                numberFormat.format(stats.hours) to "horas lidas",
+            ).forEach { (value, label) ->
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = value,
+                        color = androidx.compose.ui.graphics.Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    )
+                    Text(
+                        text = label,
+                        color = androidx.compose.ui.graphics.Color(0xFFF6D9D6),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                }
             }
         }
     }

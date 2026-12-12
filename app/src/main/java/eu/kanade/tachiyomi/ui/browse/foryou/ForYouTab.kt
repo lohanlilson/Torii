@@ -1,0 +1,346 @@
+package eu.kanade.tachiyomi.ui.browse.foryou
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.presentation.components.TabContent
+import eu.kanade.presentation.manga.components.MangaCover
+import cafe.adriel.voyager.core.screen.Screen
+import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.POST
+import eu.kanade.tachiyomi.network.awaitSuccess
+import eu.kanade.tachiyomi.source.CatalogueSource
+import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
+import eu.kanade.tachiyomi.ui.manga.MangaScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import mihon.domain.manga.model.toDomainManga
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import tachiyomi.domain.manga.interactor.GetLibraryManga
+import tachiyomi.domain.manga.interactor.NetworkToLocalManga
+import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.asMangaCover
+import tachiyomi.domain.source.service.SourceManager
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.theme.ToriiDisplayFont
+
+/**
+ * Torii: aba "Para você" do Explorar, montada a partir do que o usuário lê.
+ * - "Porque você lê X": recomendações do AniList para os títulos lidos por último.
+ * - "Em alta em <fonte>": populares da fonte com mais títulos na estante.
+ */
+@Composable
+fun Screen.forYouTab(): TabContent {
+    val navigator = LocalNavigator.currentOrThrow
+    val viewModel = metroViewModel<ForYouViewModel>()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) { viewModel.load() }
+
+    return TabContent(
+        titleRes = MR.strings.torii_for_you,
+        content = { contentPadding, _ ->
+            ForYouContent(
+                state = state,
+                contentPadding = contentPadding,
+                onSearch = { navigator.push(GlobalSearchScreen(it)) },
+                onOpenManga = { navigator.push(MangaScreen(it, true)) },
+            )
+        },
+    )
+}
+
+@Immutable
+data class Recommendation(val title: String, val coverUrl: String?)
+
+@Immutable
+data class RecommendationGroup(val because: String, val items: List<Recommendation>)
+
+@Immutable
+data class ForYouState(
+    val loading: Boolean = true,
+    val favoriteGenres: List<String> = emptyList(),
+    val groups: List<RecommendationGroup> = emptyList(),
+    val popularSource: String? = null,
+    val popular: List<Manga> = emptyList(),
+)
+
+@Inject
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
+class ForYouViewModel(
+    private val getLibraryManga: GetLibraryManga,
+    private val sourceManager: SourceManager,
+    private val networkToLocalManga: NetworkToLocalManga,
+    private val network: NetworkHelper,
+    private val json: Json,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(ForYouState())
+    val state: StateFlow<ForYouState> = _state.asStateFlow()
+
+    private var loaded = false
+
+    fun load() {
+        if (loaded) return
+        loaded = true
+        viewModelScope.launch {
+            val library = runCatching { getLibraryManga.await() }.getOrDefault(emptyList())
+            val libraryTitles = library.map { it.manga.title.lowercase() }.toSet()
+
+            val genres = library
+                .flatMap { it.manga.genre.orEmpty() }
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .groupingBy { it.lowercase() }
+                .eachCount()
+                .entries
+                .sortedByDescending { it.value }
+                .take(4)
+                .mapNotNull { entry ->
+                    library.flatMap { it.manga.genre.orEmpty() }
+                        .firstOrNull { it.trim().lowercase() == entry.key }
+                        ?.trim()
+                }
+
+            val seeds = library
+                .sortedByDescending { it.lastRead?.toEpochMilliseconds() ?: it.manga.favoriteAt?.toEpochMilliseconds() ?: 0L }
+                .take(3)
+                .map { it.manga.title }
+
+            val groups = seeds.map { seed ->
+                async {
+                    val recs = fetchRecommendations(seed)
+                        .filter { it.title.lowercase() !in libraryTitles }
+                    if (recs.isEmpty()) null else RecommendationGroup(seed, recs)
+                }
+            }.awaitAll().filterNotNull()
+
+            val (sourceName, popular) = fetchPopular(library.groupingBy { it.manga.source }.eachCount())
+
+            _state.value = ForYouState(
+                loading = false,
+                favoriteGenres = genres,
+                groups = groups,
+                popularSource = sourceName,
+                popular = popular,
+            )
+        }
+    }
+
+    private suspend fun fetchRecommendations(title: String): List<Recommendation> = withContext(Dispatchers.IO) {
+        try {
+            val body = buildJsonObject {
+                put("query", ANILIST_QUERY)
+                putJsonObject("variables") { put("search", title) }
+            }.toString().toRequestBody("application/json".toMediaType())
+            val response = network.client.newCall(POST("https://graphql.anilist.co", body = body)).awaitSuccess()
+            val root = json.parseToJsonElement(response.body.string()).jsonObject
+            val nodes = root["data"]?.jsonObject
+                ?.get("Media")?.let { it as? JsonObject }
+                ?.get("recommendations")?.jsonObject
+                ?.get("nodes")?.jsonArray ?: JsonArray(emptyList())
+            nodes.mapNotNull { node ->
+                val media = node.jsonObject["mediaRecommendation"] as? JsonObject ?: return@mapNotNull null
+                val titles = media["title"]?.jsonObject
+                val name = titles?.get("english")?.jsonPrimitive?.contentOrNullSafe()
+                    ?: titles?.get("romaji")?.jsonPrimitive?.contentOrNullSafe()
+                    ?: return@mapNotNull null
+                val cover = media["coverImage"]?.jsonObject?.get("large")?.jsonPrimitive?.contentOrNullSafe()
+                Recommendation(name, cover)
+            }.distinctBy { it.title.lowercase() }.take(10)
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private suspend fun fetchPopular(countBySource: Map<Long, Int>): Pair<String?, List<Manga>> =
+        withContext(Dispatchers.IO) {
+            for (sourceId in countBySource.entries.sortedByDescending { it.value }.map { it.key }) {
+                val source = sourceManager.get(sourceId) as? CatalogueSource ?: continue
+                try {
+                    val page = source.getPopularManga(1)
+                    val mangas = networkToLocalManga(page.mangas.take(15).map { it.toDomainManga(source.id) })
+                    if (mangas.isNotEmpty()) return@withContext source.name to mangas
+                } catch (_: Exception) {
+                    continue
+                }
+            }
+            null to emptyList()
+        }
+
+    private fun kotlinx.serialization.json.JsonPrimitive.contentOrNullSafe(): String? =
+        if (this is kotlinx.serialization.json.JsonNull) null else content.takeIf { it.isNotBlank() }
+
+    companion object {
+        private val ANILIST_QUERY = """
+            query (${'$'}search: String) {
+              Media(search: ${'$'}search, type: MANGA) {
+                recommendations(sort: RATING_DESC, perPage: 12) {
+                  nodes { mediaRecommendation { title { romaji english } coverImage { large } } }
+                }
+              }
+            }
+        """.trimIndent()
+    }
+}
+
+@Composable
+private fun ForYouContent(
+    state: ForYouState,
+    contentPadding: PaddingValues,
+    onSearch: (String) -> Unit,
+    onOpenManga: (Long) -> Unit,
+) {
+    if (state.loading) {
+        Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+    val empty = state.groups.isEmpty() && state.popular.isEmpty()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+    ) {
+        if (state.favoriteGenres.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Você curte " + state.favoriteGenres.joinToString(", "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                )
+            }
+        }
+        state.groups.forEach { group ->
+            item { Header("Porque você lê ${group.because}") }
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(group.items, key = { it.title }) { rec ->
+                        CoverItem(cover = rec.coverUrl, title = rec.title) { onSearch(rec.title) }
+                    }
+                }
+            }
+        }
+        if (state.popular.isNotEmpty()) {
+            item { Header("Em alta em ${state.popularSource}") }
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(state.popular, key = { it.id }) { manga ->
+                        CoverItem(cover = manga.asMangaCover(), title = manga.title) { onOpenManga(manga.id) }
+                    }
+                }
+            }
+        }
+        if (empty) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Leia alguns títulos para receber sugestões",
+                        fontFamily = ToriiDisplayFont,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                    )
+                    Text(
+                        text = "As sugestões aparecem aqui conforme você adiciona títulos à estante e lê. " +
+                            "Enquanto isso, use as abas Fontes e Extensões.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Header(text: String) {
+    Text(
+        text = text,
+        fontFamily = ToriiDisplayFont,
+        fontWeight = FontWeight.Bold,
+        fontSize = 18.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun CoverItem(cover: Any?, title: String, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .width(104.dp)
+            .clickable(onClick = onClick),
+    ) {
+        MangaCover.Book(data = cover, modifier = Modifier.fillMaxWidth())
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}

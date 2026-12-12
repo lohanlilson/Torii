@@ -38,19 +38,18 @@ import kotlinx.coroutines.launch
 import mihon.feature.support.SupportUsScreen
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Person
 
 data object MoreTab : Tab {
 
     override val options: TabOptions
         @Composable
         get() {
-            val isSelected = LocalTabNavigator.current.current.key == key
-            val enter = AnimatedImageVector.animatedVectorResource(R.drawable.animated_more_enter)
-            val exit = AnimatedImageVector.animatedVectorResource(R.drawable.animated_more_exit)
             return TabOptions(
                 index = 4u,
-                title = stringResource(MR.strings.label_more),
-                icon = rememberAnimatedVectorPainter(enter, exit, isSelected),
+                title = "Você",
+                icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(MaterialSymbols.Rounded.Person),
             )
         }
 
@@ -61,9 +60,14 @@ data object MoreTab : Tab {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val tabNavigator = LocalTabNavigator.current
         val viewModel = metroViewModel<MoreViewModel>()
         val downloadQueueState by viewModel.downloadQueueState.collectAsState()
+        val stats by viewModel.stats.collectAsState()
+        androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.refreshStats() }
         MoreScreen(
+            stats = stats,
+            onClickHistory = { tabNavigator.current = eu.kanade.tachiyomi.ui.history.HistoryTab },
             downloadQueueStateProvider = { downloadQueueState },
             downloadedOnly = viewModel.downloadedOnly,
             onDownloadedOnlyChange = { viewModel.downloadedOnly = it },
@@ -86,7 +90,28 @@ data object MoreTab : Tab {
 class MoreViewModel(
     private val downloadManager: DownloadManager,
     preferences: BasePreferences,
+    private val getLibraryManga: tachiyomi.domain.manga.interactor.GetLibraryManga,
+    private val getTotalReadDuration: tachiyomi.domain.history.interactor.GetTotalReadDuration,
 ) : ViewModel() {
+
+    // Torii: números do topo da tela "Você"
+    private val _stats = MutableStateFlow(eu.kanade.presentation.more.YouStats())
+    val stats: StateFlow<eu.kanade.presentation.more.YouStats> = _stats.asStateFlow()
+
+    fun refreshStats() {
+        viewModelScope.launch {
+            try {
+                val library = getLibraryManga.await()
+                val duration = getTotalReadDuration.await()
+                _stats.value = eu.kanade.presentation.more.YouStats(
+                    chapters = library.sumOf { it.readCount },
+                    titles = library.size,
+                    hours = duration / 3_600_000L,
+                )
+            } catch (_: Exception) {
+            }
+        }
+    }
 
     var downloadedOnly by preferences.downloadedOnly.asState(viewModelScope)
     var incognitoMode by preferences.incognitoMode.asState(viewModelScope)
