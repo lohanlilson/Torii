@@ -427,6 +427,44 @@ class ChapterRecognitionTest {
             listOf(ChapterNumbering("1", "7"), ChapterNumbering(null, "2"))
     }
 
+    @Test
+    fun `Portuguese chapter words`() {
+        assertNumbers("Capítulo 120 - O Retorno" to ChapterNumbering(null, "120"))
+        assertNumbers("Cap. 45" to ChapterNumbering(null, "45"))
+        assertNumbers("Cap 7.5 - 2 anos depois" to ChapterNumbering(null, "7.5"))
+        assertNumbers("Episódio 12" to ChapterNumbering(null, "12"))
+        assertNumbers("Capitulo 3: 100 inimigos" to ChapterNumbering(null, "3"))
+    }
+
+    @Test
+    fun `Portuguese seasons and volumes`() {
+        assertNumbers("Temporada 2 Capítulo 30" to ChapterNumbering("2", "30"))
+        assertNumbers("2ª Temporada - Capítulo 31" to ChapterNumbering("2", "31"))
+        assertNumbers("Vol. 3 Cap. 12" to ChapterNumbering("3", "12"))
+        assertNumbers("Capítulo 12 Volume 3" to ChapterNumbering("3", "12"))
+        assertNumbers("Arco 4 Capítulo 15" to ChapterNumbering("4", "15"))
+    }
+
+    @Test
+    fun `Portuguese parts`() {
+        assertNumbers("Capítulo 50 Parte 2" to ChapterNumbering(null, "50b"))
+        assertNumbers("Cap. 50 Pt. 1" to ChapterNumbering(null, "50a"))
+    }
+
+    @Test
+    fun `Portuguese bonus and prologue`() {
+        assertNumbers(
+            "Especial" to ChapterNumbering(null, "10.5"),
+            "Capítulo 10" to ChapterNumbering(null, "10"),
+            "Capítulo 9" to ChapterNumbering(null, "9"),
+        )
+        assertNumbers(
+            "Capítulo 2" to ChapterNumbering(null, "2"),
+            "Capítulo 1" to ChapterNumbering(null, "1"),
+            "Prólogo" to ChapterNumbering(null, "0"),
+        )
+    }
+
     private fun assertNumbers(vararg expected: Pair<String, ChapterNumbering>) = assertNumbers("", *expected)
 
     /**

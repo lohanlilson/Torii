@@ -24,9 +24,13 @@ object ChapterRecognition {
     private const val NUMBER_PATTERN = """([0-9]+)(\.[0-9]+)?(\.?[a-z]+)?"""
 
     /**
-     * Example: Mokushiroku Alice Vol.1 Ch. 4: Misrepresentation -R> 4
+     * The number right after "ch." or a Portuguese or Spanish chapter word. The English words stay out, since names
+     * like "Tokyo ESP 027: Part 002: Chapter 001" number the chapter before them.
+     * Example: Mokushiroku Alice Vol.1 Ch. 4: Misrepresentation -R> 4, Capítulo 3: 100 inimigos -R> 3
      */
-    private val basic = Regex("""(?<=ch\.) *$NUMBER_PATTERN""")
+    private val basic = Regex(
+        """(?:(?<=ch\.)|\b(?:cap|capitulo|capítulo|episodio|episódio)\b\.?) *$NUMBER_PATTERN""",
+    )
 
     /**
      * Example: Bleach 567: Down With Snowwhite -R> 567
@@ -41,18 +45,28 @@ object ChapterRecognition {
     /**
      * Example: One Piece 12 special -R> One Piece 12special
      */
-    private val unwantedWhiteSpace = Regex("""\s(?=extra|special|omake)""")
+    private val unwantedWhiteSpace = Regex("""\s(?=extra|special|especial|omake)""")
 
     /**
      * A volume or season, the short forms only right before the number since "s" also ends words.
      * Example: Mokushiroku Alice Vol.1 Ch. 4: Misrepresentation -R> 1, The Gamer S3 - Chapter 20 -R> 3
      */
-    private val volume = Regex("""\b(?:(?:vol(?:ume)?|season)[^a-z0-9]? *|[vs]\.?)([0-9]+(?:\.[0-9]+)?)\b""")
+    private val volume = Regex(
+        """\b(?:(?:vol(?:ume)?|season|temporada|temp|livro|tomo|arco)[^a-z0-9]? *|[vst]\.?)([0-9]+(?:\.[0-9]+)?)\b""",
+    )
+
+    /**
+     * A volume or season written before its word with an ordinal, as is common in Portuguese.
+     * Example: 2ª Temporada - Capítulo 30 -R> 2, 3º Volume Cap. 12 -R> 3
+     */
+    private val volumeBefore = Regex(
+        """\b([0-9]+)(?:ª|º|°|a|o) *(?:temporada|temp|season|volume|vol|livro|tomo|arco)\b\.?""",
+    )
 
     /**
      * Example: Chapter 1.5 Part II -R> b
      */
-    private val part = Regex("""\bpart\.? *([0-9]+|i{1,3}|iv|vi{0,3}|ix|x)\b""")
+    private val part = Regex("""\b(?:part|parte|pt)\.? *([0-9]+|i{1,3}|iv|vi{0,3}|ix|x)\b""")
 
     private val romanNumerals = listOf("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x")
 
@@ -65,17 +79,21 @@ object ChapterRecognition {
      * A number after this is the chapter number, even when every similar name has the same one.
      * Example: Oshi no Ko Chapter 5 Part 1 -R> 5a
      */
-    private val chapterPrefix = Regex("""(?:\b(?:ch|chap|chapter|ep|episode)\.? *|#)$""")
+    private val chapterPrefix = Regex(
+        """(?:\b(?:ch|chap|chapter|cap|capitulo|capítulo|ep|episode|episodio|episódio)\.? *|#)$""",
+    )
 
     /**
      * Example: Bonus Chapter: Beach Episode
      */
-    private val bonus = Regex("""\b(?:extra|bonus|omake|special|side ?story|afterword|interlude)""")
+    private val bonus = Regex(
+        """\b(?:extra|bonus|bônus|omake|special|especial|side ?story|afterword|interlude|posfácio|interlúdio)""",
+    )
 
     /**
      * Example: Prologue: The Beginning -R> 0
      */
-    private val prologue = Regex("""\b(?:prologue|one.?shot|pilot)\b""")
+    private val prologue = Regex("""(?:\bprologue|\bprólogo|\bprologo|\bone.?shot|\bpilot|\bpiloto)(?![a-z])""")
 
     /**
      * Formats numbers without trailing zeros, with ASCII digits and a dot whatever the locale, e.g. 10.5, 3, 24.005
@@ -121,7 +139,7 @@ object ChapterRecognition {
                 ?: parseName(names[index].removeRanges(sharedNumbers[index]))
         }
         // Only from the name: newer chapters may not be in a volume yet, so neighbours don't tell
-        val volumes = Array(chapters.size) { volume.find(names[it])?.groupValues?.get(1)?.toDouble() }
+        val volumes = Array(chapters.size) { findVolume(names[it]) }
 
         fillChapterNumbers(names, chapterNumbers, volumes)
         return chapters.indices.map {
@@ -283,7 +301,7 @@ object ChapterRecognition {
      */
     private fun parseName(name: String): RecognizedNumber? {
         // The volume can't also be the chapter number
-        val withoutVolume = volume.replace(name, " ")
+        val withoutVolume = volume.replace(volumeBefore.replace(name, " "), " ")
         val partMatch = part.find(withoutVolume)
         val partLetter = partMatch?.groupValues?.get(1)?.let(::parsePart)?.takeIf { it in 1..26 }?.let { 'a' + it - 1 }
         if (partMatch != null && partLetter != null) {
@@ -294,6 +312,11 @@ object ChapterRecognition {
         }
         // Without another number, e.g. "Part 3", the part is the chapter number
         return parseNumber(withoutVolume)
+    }
+
+    private fun findVolume(name: String): Double? {
+        val match = volumeBefore.find(name) ?: volume.find(name) ?: return null
+        return match.groupValues[1].toDoubleOrNull()
     }
 
     private fun parsePart(part: String): Int = part.toIntOrNull() ?: (romanNumerals.indexOf(part) + 1)

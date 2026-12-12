@@ -38,7 +38,8 @@ import mihon.feature.migration.list.models.MigratingManga
 import mihon.feature.migration.list.models.MigratingManga.SearchResult
 import mihon.feature.migration.list.search.SmartSourceSearchEngine
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.domain.chapter.interactor.GetChapterSummaryByMangaId
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
+import tachiyomi.domain.chapter.service.ChapterProgress
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
@@ -52,7 +53,7 @@ class MigrationListViewModel(
     private val sourceManager: SourceManager,
     private val getManga: GetManga,
     private val networkToLocalManga: NetworkToLocalManga,
-    private val getChapterSummaryByMangaId: GetChapterSummaryByMangaId,
+    private val getChaptersByMangaId: GetChaptersByMangaId,
     private val migrateManga: MigrateMangaUseCase,
     private val updateMangaFromRemote: UpdateMangaFromRemote,
 ) : ViewModel() {
@@ -103,10 +104,16 @@ class MigrationListViewModel(
         }
     }
 
-    private suspend fun getChapterInfo(id: Long) = getChapterSummaryByMangaId.await(id).let { summary ->
-        ChapterInfo(
-            latestChapter = summary.latestChapterNumber,
-            chapterCount = summary.chapterCount.toInt(),
+    /**
+     * The progress of a manga from its recognized chapter numbers, so that sources naming chapters differently
+     * ("Capítulo 120 - Nome", "Cap. 120", "120") are compared by the same measure.
+     */
+    private suspend fun getChapterInfo(id: Long): ChapterInfo {
+        val progress = ChapterProgress.of(getChaptersByMangaId.await(id).map { it.chapterNumber })
+        return ChapterInfo(
+            latestChapter = progress.latest,
+            chapterCount = progress.chapterCount,
+            progress = progress,
         )
     }
 
@@ -148,7 +155,8 @@ class MigrationListViewModel(
                             }
                         }
                             .mapNotNull { it.await() }
-                            .maxByOrNull { it.second.latestChapter ?: 0.0 }
+                            // Ties keep the source order, the first being the preferred source
+                            .maxWithOrNull { a, b -> a.second.progress.compareTo(b.second.progress) }
                     } else {
                         sources.forEach { source ->
                             val result = searchSource(manga.manga, source, deepSearchMode)
@@ -178,7 +186,7 @@ class MigrationListViewModel(
             }
             if (result != null &&
                 hideWithoutUpdates &&
-                (result.second.latestChapter ?: 0.0) <= (manga.latestChapter ?: 0.0)
+                (result.second.latestChapter ?: -1.0) <= (manga.latestChapter ?: -1.0)
             ) {
                 removeManga(manga)
             }
@@ -362,6 +370,7 @@ class MigrationListViewModel(
     data class ChapterInfo(
         val latestChapter: Double?,
         val chapterCount: Int,
+        val progress: ChapterProgress,
     )
 
     sealed interface Dialog {

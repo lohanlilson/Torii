@@ -93,7 +93,7 @@ class SourcePreferences(
 
     val migrationPrioritizeByChapters: Preference<Boolean> = preferenceStore.getBoolean(
         "migration_prioritize_by_chapters",
-        false,
+        true,
     )
 
     val migrationHideUnmatched: Preference<Boolean> = preferenceStore.getBoolean("migration_hide_unmatched", false)

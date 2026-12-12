@@ -826,8 +826,8 @@
     <string name="migrationListScreen.copyActionLabel">Copiar</string>
     <string name="migrationListScreenTitleWithProgress">Migração (%1$d/%2$d)</string>
     <string name="migrationListScreenTitle">Migração</string>
-    <string name="migrationConfigScreen.prioritizeByChaptersSubtitle">Se ativado, escolhe a correspondência mais avançada. Caso contrário, seleciona a primeira correspondência pela prioridade da fonte.</string>
-    <string name="migrationConfigScreen.prioritizeByChaptersTitle">Correspondência baseada no número do capítulo</string>
+    <string name="migrationConfigScreen.prioritizeByChaptersSubtitle">Procura em todas as fontes escolhidas e fica com a que tem o capítulo mais avançado, entendendo nomes diferentes (Capítulo 120 - Nome, Cap. 120, Ep. 120, 120). Desativado, fica com a primeira fonte que encontrar.</string>
+    <string name="migrationConfigScreen.prioritizeByChaptersTitle">Escolher a fonte mais avançada</string>
     <string name="migrationConfigScreen.deepSearchModeSubtitle">Divide o título em palavras-chave para uma busca mais ampla</string>
     <string name="migrationConfigScreen.deepSearchModeTitle">Modo de busca avançada</string>
     <string name="migrationConfigScreen.enhancedOptionsWarning">Essas opções são lentas e perigosas, e podem causar restrições nas fontes</string>
