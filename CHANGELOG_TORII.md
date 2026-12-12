@@ -1,12 +1,7 @@
 ## Novidades
 
-- Tema próprio do Torii: papel washi no modo claro, nanquim no escuro e destaques em carmim
-- Fontes de estilo japonês nos títulos e cantos mais retos
-- Manhwa, manhua e webtoon abrem em rolagem vertical; mangá abre da direita para a esquerda
-- Backup automático diário, guardando as 5 últimas cópias
-- Biblioteca começa com as categorias Lendo, Favoritos e Concluídos
-- O Torii agora avisa quando sai versão nova e baixa pelo próprio app
-- Removidos o pedido de doação e os links do Mihon, e os rastreadores pouco usados (ficam AniList, MyAnimeList e MangaUpdates)
-- Boas-vindas mais curtas, com atalho para restaurar o backup do Mihon
+- Removidos os links e dados restantes do Mihon (ajuda, Discord, redes sociais)
+- Nova página de Ajuda em português, aberta pelos botões de ajuda do app
+- Repositório renomeado para Torii; o atualizador já usa o endereço novo
 
 Baixe o `Torii.apk` abaixo.

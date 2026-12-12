@@ -37,7 +37,7 @@ class AppUpdateChecker(
 }
 
 // Torii: atualizações vêm do GitHub do próprio Torii
-const val GITHUB_REPO: String = "lohanlilson/Lectio"
+const val GITHUB_REPO: String = "lohanlilson/Torii"
 
 val RELEASE_TAG: String by lazy {
     if (isNightlyBuildType) {

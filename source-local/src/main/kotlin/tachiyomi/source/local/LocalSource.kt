@@ -404,7 +404,7 @@ class LocalSource(
 
     companion object {
         const val ID = 0L
-        const val HELP_URL = "https://mihon.app/docs/guides/local-source/"
+        const val HELP_URL = "https://github.com/lohanlilson/Torii/blob/main/AJUDA.md#fonte-local"
 
         private val LATEST_THRESHOLD = 7.days.inWholeMilliseconds
     }
