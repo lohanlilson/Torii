@@ -2,7 +2,8 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["app/build.gradle.kts"]
   workflow_dispatch:
 
 jobs:
@@ -33,9 +34,13 @@ jobs:
       - name: Compilar APK
         run: ./gradlew :app:assembleRelease --no-daemon
 
+      - name: Ler versão
+        id: ver
+        run: echo "v=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> $GITHUB_OUTPUT
+
       - name: Renomear APKs
         run: |
-          V=${GITHUB_REF_NAME#v}
+          V=${{ steps.ver.outputs.v }}
           mkdir out
           for f in app/build/outputs/apk/release/app-*-release.apk; do
             abi=$(basename "$f" | sed 's/app-\(.*\)-release.apk/\1/')
@@ -43,7 +48,9 @@ jobs:
           done
 
       - name: Publicar release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.ver.outputs.v }}
+          name: Lectio ${{ steps.ver.outputs.v }}
+          target_commitish: ${{ github.sha }}
           files: out/*.apk

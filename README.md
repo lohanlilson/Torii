@@ -36,7 +36,7 @@ keyAlias=lectio
 keyPassword=...
 ```
 
-Releases automáticas: crie os secrets `KEYSTORE_BASE64` (keystore em base64) e `KEYSTORE_PASSWORD` no repositório e envie uma tag `v1.0.0`.
+Releases automáticas: crie os secrets `KEYSTORE_BASE64` (keystore em base64) e `KEYSTORE_PASSWORD` no repositório e altere `versionName` em `app/build.gradle.kts`: ao enviar para o `main`, o GitHub compila e publica a release `v<versão>` sozinho.
 
 ## Licença
 
