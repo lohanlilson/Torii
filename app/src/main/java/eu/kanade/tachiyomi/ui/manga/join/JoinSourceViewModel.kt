@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.manga.join
 
+import android.content.Context
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
@@ -9,49 +12,45 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.domain.source.service.SourcePreferences
-import eu.kanade.tachiyomi.extension.ExtensionManager
-import eu.kanade.tachiyomi.source.Source
-import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchViewModel
-import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
+import eu.kanade.presentation.manga.ToriiLinks
+import eu.kanade.tachiyomi.source.CatalogueSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import mihon.domain.manga.interactor.GetAlternativeTitles
 import mihon.domain.source.interactor.UpdateMangaFromRemote
+import mihon.feature.migration.list.search.SmartSourceSearchEngine
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
+import tachiyomi.domain.chapter.service.ChapterProgress
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
-import tachiyomi.source.local.isLocal
 
 /**
- * Torii: searches the title of a manga of the shelf in the other sources, to join one of them to it. The joined
- * source then lends the chapters the manga's own source doesn't have yet.
+ * Torii: looks for the manga in every source on its own, shows how far each one goes, and lets the user tick the
+ * ones to follow. Those already joined come ticked.
  */
 @AssistedInject
 class JoinSourceViewModel(
     @Assisted val mangaId: Long,
-    sourcePreferences: SourcePreferences,
-    extensionManager: ExtensionManager,
-    networkToLocalManga: NetworkToLocalManga,
+    private val context: Context,
     private val getManga: GetManga,
-    preferences: SourcePreferences,
     private val sourceManager: SourceManager,
+    private val sourcePreferences: SourcePreferences,
+    private val networkToLocalManga: NetworkToLocalManga,
     private val updateMangaFromRemote: UpdateMangaFromRemote,
-    getAlternativeTitles: GetAlternativeTitles,
-) : SearchViewModel(
-    initialState = State(sourceFilter = SourceFilter.All),
-    sourcePreferences = sourcePreferences,
-    sourceManager = sourceManager,
-    extensionManager = extensionManager,
-    networkToLocalManga = networkToLocalManga,
-    getManga = getManga,
-    preferences = preferences,
-    getAlternativeTitles = getAlternativeTitles,
-) {
+    private val getChaptersByMangaId: GetChaptersByMangaId,
+    private val getAlternativeTitles: GetAlternativeTitles,
+) : ViewModel() {
+
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
@@ -59,49 +58,126 @@ class JoinSourceViewModel(
         fun create(mangaId: Long): JoinSourceViewModel
     }
 
-    sealed interface JoinState {
-        data object Idle : JoinState
-        data class Confirm(val target: Manga, val sourceName: String) : JoinState
-        data object Joining : JoinState
-        data class Done(val target: Manga) : JoinState
-    }
+    @Immutable
+    data class Candidate(
+        val manga: Manga,
+        val sourceName: String,
+        val latest: Double?,
+        val chapterCount: Int,
+    )
 
-    private val _joinState = MutableStateFlow<JoinState>(JoinState.Idle)
-    val joinState: StateFlow<JoinState> = _joinState.asStateFlow()
+    @Immutable
+    data class State(
+        val title: String = "",
+        val ownSource: String = "",
+        val ownLatest: Double? = null,
+        val candidates: List<Candidate> = emptyList(),
+        val selected: Set<Long> = emptySet(),
+        val searched: Int = 0,
+        val total: Int = 0,
+        val done: Boolean = false,
+        val saved: Boolean = false,
+    )
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val engine = SmartSourceSearchEngine(null)
 
     init {
-        viewModelScope.launch {
-            val manga = getManga.await(mangaId) ?: return@launch
-            updateState { it.copy(from = manga, searchQuery = manga.title) }
-            search()
+        viewModelScope.launch(Dispatchers.IO) { searchAll() }
+    }
+
+    private suspend fun progressOf(id: Long): ChapterProgress =
+        ChapterProgress.of(getChaptersByMangaId.await(id).map { it.chapterNumber })
+
+    private fun add(candidate: Candidate) {
+        _state.update { current ->
+            val list = (current.candidates.filterNot { it.manga.id == candidate.manga.id } + candidate)
+                .sortedWith(compareByDescending<Candidate> { it.latest ?: -1.0 }.thenByDescending { it.chapterCount })
+            current.copy(candidates = list)
         }
     }
 
-    // The manga's own source and the local one have nothing to lend
-    override suspend fun getEnabledSources(): List<Source> {
-        val own = state.value.from?.source
-        return super.getEnabledSources().filterNot { it.isLocal() || it.id == own }
-    }
-
-    fun pick(target: Manga) {
-        viewModelScope.launch {
-            val name = sourceManager.get(target.source)?.name.orEmpty()
-            _joinState.value = JoinState.Confirm(target, name)
-        }
-    }
-
-    fun dismiss() {
-        _joinState.value = JoinState.Idle
-    }
-
-    /** Fetches the chapters of [target] so they can be shown right away; the link itself is kept by the screen. */
-    fun join(target: Manga) {
-        _joinState.value = JoinState.Joining
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                runCatching { updateMangaFromRemote(target, fetchDetails = true, fetchChapters = true) }
+    /** Adds the joined manga found outside the automatic search, e.g. by name, ticked. */
+    fun refreshLinked() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val linked = ToriiLinks.get(context, mangaId)
+            linked.filter { id -> _state.value.candidates.none { it.manga.id == id } }.forEach { id ->
+                val joined = getManga.await(id) ?: return@forEach
+                val progress = progressOf(id)
+                add(Candidate(joined, sourceManager.getOrStub(joined.source).name, progress.latest, progress.chapterCount))
             }
-            _joinState.value = JoinState.Done(target)
+            _state.update { it.copy(selected = it.selected + linked) }
         }
+    }
+
+    private suspend fun searchAll() {
+        val manga = getManga.await(mangaId) ?: return
+        val own = progressOf(mangaId)
+        val linked = ToriiLinks.get(context, mangaId).toSet()
+        _state.update {
+            it.copy(
+                title = manga.title,
+                ownSource = sourceManager.getOrStub(manga.source).name,
+                ownLatest = own.latest,
+                selected = linked,
+            )
+        }
+        refreshLinked()
+
+        val languages = sourcePreferences.enabledLanguages.get()
+        val disabled = sourcePreferences.disabledSources.get()
+        val sources = sourceManager.getOnlineSources()
+            .filter { it is CatalogueSource && it.lang in languages && "${it.id}" !in disabled && it.id != manga.source }
+        _state.update { it.copy(total = sources.size) }
+
+        val semaphore = Semaphore(5)
+        kotlinx.coroutines.coroutineScope {
+            // Other names of the manga, looked up only if a source doesn't find it by its title
+            val alternatives = async(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                runCatching { getAlternativeTitles.await(manga.title, manga) }.getOrDefault(emptyList())
+            }
+            sources.forEach { source ->
+                launch {
+                    semaphore.withPermit {
+                        try {
+                            var found = engine.regularSearch(source, manga.title)
+                            if (found == null) {
+                                for (title in alternatives.await()) {
+                                    found = engine.regularSearch(source, title)
+                                    if (found != null) break
+                                }
+                            }
+                            if (found != null) {
+                                val local = networkToLocalManga(found)
+                                runCatching { updateMangaFromRemote(local, fetchChapters = true) }
+                                val progress = progressOf(local.id)
+                                if (progress.chapterCount > 0) {
+                                    add(Candidate(local, source.name, progress.latest, progress.chapterCount))
+                                }
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                        }
+                        _state.update { it.copy(searched = it.searched + 1) }
+                    }
+                }
+            }
+        }
+        _state.update { it.copy(done = true) }
+    }
+
+    fun toggle(id: Long) {
+        _state.update { it.copy(selected = if (id in it.selected) it.selected - id else it.selected + id) }
+    }
+
+    fun save() {
+        val selected = _state.value.selected
+        // Kept in the order of the list, the furthest first
+        val ordered = _state.value.candidates.map { it.manga.id }.filter { it in selected }
+        ToriiLinks.set(context, mangaId, ordered)
+        _state.update { it.copy(saved = true) }
     }
 }

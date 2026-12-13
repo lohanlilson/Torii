@@ -72,6 +72,12 @@ object ToriiLinks {
         prefs(context).edit().putString(mangaId.toString(), ids.joinToString(",")).apply()
     }
 
+    fun set(context: Context, mangaId: Long, joinedIds: List<Long>) {
+        val ids = joinedIds.distinct().filter { it != mangaId }
+        if (ids.isEmpty()) clear(context, mangaId)
+        else prefs(context).edit().putString(mangaId.toString(), ids.joinToString(",")).apply()
+    }
+
     fun clear(context: Context, mangaId: Long) {
         prefs(context).edit().remove(mangaId.toString()).apply()
     }
