@@ -388,6 +388,11 @@ class ExtensionManager(
         }
     }
 
+    private fun strongest(
+        own: mihon.domain.extension.model.ContentWarning,
+        listed: mihon.domain.extension.model.ContentWarning?,
+    ) = if (listed != null && listed.ordinal > own.ordinal) listed else own
+
     /**
      * Derives what the store listings say about every installed extension, loaded or not. Without any
      * listing there's nothing to derive from, so they're left as they are rather than marked obsolete.
@@ -401,6 +406,8 @@ class ExtensionManager(
                     extension.copy(
                         hasUpdate = extension.findUpdate(available) != null,
                         isObsolete = listing == null,
+                        // Torii: the store also knows the content warning, which an apk may not carry
+                        contentWarning = strongest(extension.contentWarning, listing?.contentWarning),
                         store = if (stores.isEmpty()) extension.store else extension.pickStore(),
                     )
                 }
@@ -409,6 +416,7 @@ class ExtensionManager(
                 current.mapValues { (_, extension) ->
                     extension.copy(
                         hasUpdate = extension.findUpdate(available) != null,
+                        contentWarning = strongest(extension.contentWarning, extension.findListing(available)?.contentWarning),
                         store = if (stores.isEmpty()) extension.store else extension.pickStore(),
                     )
                 }
