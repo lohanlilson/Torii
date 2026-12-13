@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.ui.UiPreferences
-import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.LogoHeader
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.LocalBackPress
@@ -80,11 +79,11 @@ object AboutScreen : Screen() {
         val is24HourSystem = rememberIs24HourSystem()
 
         Scaffold(
-            topBar = { scrollBehavior ->
-                AppBar(
+            topBar = {
+                eu.kanade.presentation.more.settings.widget.ToriiPageHeader(
                     title = stringResource(MR.strings.pref_category_about),
-                    navigateUp = if (handleBack != null) handleBack::invoke else null,
-                    scrollBehavior = scrollBehavior,
+                    kanji = "鳥",
+                    onBack = if (handleBack != null) handleBack::invoke else null,
                 )
             },
         ) { contentPadding ->

@@ -14,7 +14,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
+import tachiyomi.presentation.core.icons.ToriiIcons
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -57,10 +59,11 @@ fun MoreScreen(
     Scaffold { contentPadding ->
         ScrollbarLazyColumn(contentPadding = contentPadding) {
             item { YouHeader(stats) }
+            item { PreferenceGroupHeader("Leitura") }
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_recent_manga),
-                    icon = MaterialSymbols.Rounded.Schedule,
+                    icon = ToriiIcons.Clock,
                     onPreferenceClick = onClickHistory,
                 )
             }
@@ -68,7 +71,7 @@ fun MoreScreen(
                 SwitchPreferenceWidget(
                     title = stringResource(MR.strings.label_downloaded_only),
                     subtitle = stringResource(MR.strings.downloaded_only_summary),
-                    icon = MaterialSymbols.Rounded.CloudOff,
+                    icon = ToriiIcons.Offline,
                     checked = downloadedOnly,
                     onCheckedChanged = onDownloadedOnlyChange,
                 )
@@ -77,13 +80,13 @@ fun MoreScreen(
                 SwitchPreferenceWidget(
                     title = stringResource(MR.strings.pref_incognito_mode),
                     subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
-                    icon = MaterialSymbols.Rounded.Eyeglasses2,
+                    icon = ToriiIcons.Mask,
                     checked = incognitoMode,
                     onCheckedChanged = onIncognitoModeChange,
                 )
             }
 
-            item { HorizontalDivider() }
+            item { PreferenceGroupHeader("Biblioteca") }
 
             item {
                 val downloadQueueState = downloadQueueStateProvider()
@@ -110,52 +113,52 @@ fun MoreScreen(
                             pluralStringResource(MR.plurals.download_queue_summary, count = pending, pending)
                         }
                     },
-                    icon = MaterialSymbols.Rounded.Download,
+                    icon = ToriiIcons.Download,
                     onPreferenceClick = onClickDownloadQueue,
                 )
             }
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.categories),
-                    icon = MaterialSymbols.AutoMirroredRounded.Label,
+                    icon = ToriiIcons.Tag,
                     onPreferenceClick = onClickCategories,
                 )
             }
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_stats),
-                    icon = MaterialSymbols.Rounded.QueryStats,
+                    icon = ToriiIcons.Chart,
                     onPreferenceClick = onClickStats,
                 )
             }
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_data_storage),
-                    icon = MaterialSymbols.Rounded.Storage,
+                    icon = ToriiIcons.Box,
                     onPreferenceClick = onClickDataAndStorage,
                 )
             }
 
-            item { HorizontalDivider() }
+            item { PreferenceGroupHeader("Torii") }
 
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_settings),
-                    icon = MaterialSymbols.Rounded.Settings,
+                    icon = ToriiIcons.Sliders,
                     onPreferenceClick = onClickSettings,
                 )
             }
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.pref_category_about),
-                    icon = MaterialSymbols.Rounded.Info,
+                    icon = ToriiIcons.Info,
                     onPreferenceClick = onClickAbout,
                 )
             }
             item {
                 TextPreferenceWidget(
                     title = "Ajuda",
-                    icon = MaterialSymbols.AutoMirroredRounded.Help,
+                    icon = ToriiIcons.Help,
                     onPreferenceClick = { uriHandler.openUri("https://github.com/lohanlilson/Torii/blob/main/AJUDA.md") },
                 )
             }

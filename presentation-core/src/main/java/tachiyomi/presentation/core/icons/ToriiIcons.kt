@@ -38,6 +38,22 @@ object ToriiIcons {
     val Clock by lazy { icon("Clock", circle(12f, 12f, 9f), "M12 7v5l3 2") }
     val Bookmark by lazy { icon("Bookmark", "M6 4h12v16l-6-4-6 4z") }
     val Tag by lazy { icon("Tag", "M3 12V4h8l10 10-8 8z", circle(7.5f, 7.5f, 1.2f)) }
+    val Sliders by lazy { icon("Sliders", "M4 7h10M18 7h2M4 17h4M12 17h8", circle(16f, 7f, 2f), circle(10f, 17f, 2f)) }
+    val Brush by lazy { icon("Brush", "M19 3l2 2-9 9-2-2z", "M10 12c-3 0-5 2-5 5 0 1-1 2-2 2 3 2 9 1 9-4") }
+    val OpenBook by lazy {
+        icon("OpenBook", "M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z", "M12 6v14")
+    }
+    val Shield by lazy { icon("Shield", "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z") }
+    val Box by lazy { icon("Box", "M4 7l8-4 8 4v10l-8 4-8-4z", "M4 7l8 4 8-4M12 11v10") }
+    val Code by lazy { icon("Code", "M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16") }
+    val Info by lazy { icon("Info", circle(12f, 12f, 9f), "M12 11v6M12 7.5v.5") }
+    val Help by lazy {
+        icon("Help", circle(12f, 12f, 9f), "M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5")
+    }
+    val Chart by lazy { icon("Chart", "M4 20h16M7 20v-6M12 20V8M17 20V10") }
+    val Mask by lazy { icon("Mask", "M3 9c3-2 15-2 18 0-1 6-4 7-6 6l-3-2-3 2c-2 1-5 0-6-6z") }
+    val Offline by lazy { icon("Offline", "M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11-1 4 4 0 0 0 1 9z", "M3 3l18 18") }
+    val Chevron by lazy { icon("Chevron", "M9 5l7 7-7 7") }
 
     private fun circle(cx: Float, cy: Float, r: Float): String =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"

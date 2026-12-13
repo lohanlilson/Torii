@@ -45,17 +45,22 @@ internal fun BasePreferenceWidget(
 ) {
     val highlighted = LocalPreferenceHighlighted.current
     val minHeight = LocalPreferenceMinHeight.current
-    Row(
+    // Torii: each row ends with a faint hairline, like the index of a magazine.
+    Column(
         modifier = modifier
             .highlightBackground(highlighted)
-            .sizeIn(minHeight = minHeight)
             .clickable(enabled = onClick != null, onClick = { onClick?.invoke() })
+            .fillMaxWidth(),
+    ) {
+    Row(
+        modifier = Modifier
+            .sizeIn(minHeight = minHeight)
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Box(
-                modifier = Modifier.padding(start = PrefsHorizontalPadding, end = 8.dp),
+                modifier = Modifier.padding(start = PrefsHorizontalPadding, end = 6.dp),
                 content = { icon() },
             )
         }
@@ -82,6 +87,8 @@ internal fun BasePreferenceWidget(
                 content = { widget() },
             )
         }
+    }
+    ToriiHairline()
     }
 }
 
@@ -121,5 +128,5 @@ internal fun Modifier.highlightBackground(highlighted: Boolean): Modifier {
 
 internal val TrailingWidgetBuffer = 16.dp
 internal val PrefsHorizontalPadding = 16.dp
-internal val PrefsVerticalPadding = 16.dp
-internal val TitleFontSize = 16.sp
+internal val PrefsVerticalPadding = 14.dp
+internal val TitleFontSize = 16.5.sp
