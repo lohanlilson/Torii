@@ -20,6 +20,9 @@ class SourcePreferences(
     preferenceStore: PreferenceStore,
 ) {
 
+    /** Torii: extensions installed inside the app are updated by themselves when it opens. */
+    val autoUpdateExtensions: Preference<Boolean> = preferenceStore.getBoolean("torii_auto_update_extensions", true)
+
     val sourceDisplayMode: Preference<LibraryDisplayMode> = preferenceStore.getObjectFromString(
         "pref_display_mode_catalogue",
         LibraryDisplayMode.default,

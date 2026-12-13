@@ -1,7 +1,8 @@
-## Migração mais precisa
+## Extensões atualizadas sozinhas
 
-- A migração automática não confunde mais obras com nomes parecidos (ex.: "O Filho Bastardo se Tornou um Invocador de Criaturas" com "… um Imperador")
-- Agora um nome só é aceito se for praticamente igual, ou se todas as palavras importantes baterem, ou se for o mesmo nome cortado
-- Continuações com nome diferente (ex.: "Solo Leveling: Ragnarok") não são mais tomadas pela obra original
+- Ao abrir o Torii, as extensões instaladas dentro do app são atualizadas automaticamente, em segundo plano e sem perguntar (leva cerca de 1 segundo)
+- Só aparece aviso de atualização se alguma falhar
+- Dá para desligar em Você > Configurações > Avançado > Extensões > "Atualizar extensões sozinho"
+- O instalador "Privado" (dentro do app) agora aparece na lista de instaladores
 
 Baixe o `Torii.apk` abaixo.

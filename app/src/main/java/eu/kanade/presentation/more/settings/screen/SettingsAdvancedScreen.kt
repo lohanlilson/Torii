@@ -426,15 +426,8 @@ object SettingsAdvancedScreen : SearchableSettings {
             preferenceItems = listOf(
                 Preference.PreferenceItem.ListPreference(
                     preference = extensionInstallerPref,
+                    // Torii: installing inside the app is the default, so it is always offered
                     entries = extensionInstallerPref.entries
-                        .filter {
-                            // TODO: allow private option in stable versions once URL handling is more fleshed out
-                            if (isReleaseBuildType) {
-                                it != BasePreferences.ExtensionInstaller.PRIVATE
-                            } else {
-                                true
-                            }
-                        }
                         .associateWith { stringResource(it.titleRes) },
                     title = stringResource(MR.strings.ext_installer_pref),
                     onValueChanged = {
@@ -447,6 +440,11 @@ object SettingsAdvancedScreen : SearchableSettings {
                             true
                         }
                     },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = context.appGraph.sourcePreferences.autoUpdateExtensions,
+                    title = "Atualizar extensões sozinho",
+                    subtitle = "Ao abrir o Torii, atualiza as extensões instaladas dentro do app, sem perguntar",
                 ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.ext_revoke_trust),

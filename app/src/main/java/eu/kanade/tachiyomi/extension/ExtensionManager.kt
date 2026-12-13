@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -61,6 +62,7 @@ class ExtensionManager(
     private val updateExtensionStores: UpdateExtensionStores,
     private val installer: ExtensionInstaller,
     private val extensionUpdateNotifier: ExtensionUpdateNotifier,
+    private val basePreferences: eu.kanade.domain.base.BasePreferences,
 ) {
 
     private val initialized = CompletableDeferred<Unit>()
@@ -212,9 +214,25 @@ class ExtensionManager(
         initialized.await()
         setAvailableExtensions(extensions)
 
-        val names = (loadedExtensionMapFlow.value.values + notLoadedExtensionMapFlow.value.values)
-            .filter { it.hasUpdate }
-            .map { it.name }
+        var withUpdate: List<Extension.Installed> =
+            (loadedExtensionMapFlow.value.values + notLoadedExtensionMapFlow.value.values).filter { it.hasUpdate }
+
+        // Torii: inside the app an update needs no confirmation, so it happens right away; only what fails is shown
+        val silent = basePreferences.extensionInstaller.get() == eu.kanade.domain.base.BasePreferences.ExtensionInstaller.PRIVATE
+        if (silent && preferences.autoUpdateExtensions.get()) {
+            withUpdate = withUpdate.filter { extension ->
+                if (extension !is Extension.Loaded) return@filter true
+                val step = try {
+                    updateExtension(extension).firstOrNull { it.isCompleted() }
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e)
+                    null
+                }
+                step != InstallStep.Installed
+            }
+        }
+
+        val names = withUpdate.map { it.name }
         if (names.isNotEmpty()) {
             extensionUpdateNotifier.promptUpdates(names)
         }
