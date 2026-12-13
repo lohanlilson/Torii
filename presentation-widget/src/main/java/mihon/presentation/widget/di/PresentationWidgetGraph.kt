@@ -8,4 +8,5 @@ import tachiyomi.presentation.widget.BaseUpdatesGridGlanceWidget
 interface PresentationWidgetGraph {
     fun inject(widget: BaseUpdatesGridGlanceWidget)
     fun inject(widget: tachiyomi.presentation.widget.ContinueReadingGlanceWidget)
+    fun inject(widget: tachiyomi.presentation.widget.PendingReadingGlanceWidget)
 }

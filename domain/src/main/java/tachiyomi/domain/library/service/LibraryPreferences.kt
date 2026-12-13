@@ -17,6 +17,9 @@ class LibraryPreferences(
     private val preferenceStore: PreferenceStore,
 ) {
 
+    /** Torii: chapters the user wants to read each week, shown in the statistics. */
+    val weeklyReadingGoal: Preference<Int> = preferenceStore.getInt("torii_weekly_reading_goal", 20)
+
     val displayMode: Preference<LibraryDisplayMode> = preferenceStore.getObjectFromString(
         "pref_display_mode_library",
         LibraryDisplayMode.default,

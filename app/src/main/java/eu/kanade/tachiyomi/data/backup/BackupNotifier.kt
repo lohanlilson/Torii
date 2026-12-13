@@ -60,6 +60,29 @@ class BackupNotifier(
         return builder
     }
 
+    /** Torii: quiet note after an automatic backup, saying where the copy is. */
+    fun showAutoBackupSaved(publicUri: android.net.Uri?) {
+        val builder = context.notificationBuilder(Notifications.CHANNEL_BACKUP_RESTORE_PROGRESS) {
+            setSmallIcon(R.drawable.ic_torii)
+            setContentTitle("Backup automático feito")
+            setContentText(
+                if (publicUri != null) "Cópia em Documentos/Torii/${eu.kanade.tachiyomi.data.backup.cloud.CloudBackup.PUBLIC_NAME}"
+                else "Backup salvo",
+            )
+            setAutoCancel(true)
+            setOnlyAlertOnce(true)
+            setSilent(true)
+            if (publicUri != null) {
+                addAction(
+                    MaterialSymbolsR.drawable.rounded_share,
+                    context.stringResource(MR.strings.action_share),
+                    NotificationReceiver.shareBackupPendingActivity(context, publicUri),
+                )
+            }
+        }
+        builder.show(Notifications.ID_BACKUP_COMPLETE)
+    }
+
     fun showBackupError(error: String?) {
         context.cancelNotification(Notifications.ID_BACKUP_PROGRESS)
 

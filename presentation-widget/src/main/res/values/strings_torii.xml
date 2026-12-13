@@ -2,4 +2,6 @@
 <resources>
     <string name="appwidget_continue_reading_label">Continuar lendo</string>
     <string name="appwidget_continue_reading_description">Abre o último capítulo que você leu no Torii</string>
+    <string name="appwidget_pending_reading_label">Para ler</string>
+    <string name="appwidget_pending_reading_description">Lista os mangás da estante com capítulos novos para ler</string>
 </resources>

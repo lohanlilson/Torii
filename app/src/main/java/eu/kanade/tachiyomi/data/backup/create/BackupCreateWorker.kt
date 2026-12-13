@@ -67,13 +67,19 @@ class BackupCreateWorker(private val context: Context, workerParams: WorkerParam
             ?: BackupOptions()
 
         return try {
+            var publicCopy: Uri? = null
             val location =
                 withContext(Dispatchers.IO) {
                     backupCreatorFactory.create(isAutoBackup = isAutoBackup).backup(uri, options)
-                        .also { CloudBackup.store(context, it.toUri()) }
+                        .also {
+                            CloudBackup.store(context, it.toUri())
+                            publicCopy = CloudBackup.storePublic(context, it.toUri())
+                        }
                 }
             if (!isAutoBackup) {
                 notifier.showBackupComplete(UniFile.fromUri(context, location.toUri())!!)
+            } else {
+                notifier.showAutoBackupSaved(publicCopy)
             }
             Result.success()
         } catch (e: Exception) {

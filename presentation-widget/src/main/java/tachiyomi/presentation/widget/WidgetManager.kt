@@ -74,7 +74,7 @@ class WidgetManager(
 
     companion object {
         private val widgets: List<GlanceAppWidget>
-            get() = listOf(UpdatesGridGlanceWidget(), UpdatesGridCoverScreenGlanceWidget())
+            get() = listOf(UpdatesGridGlanceWidget(), UpdatesGridCoverScreenGlanceWidget(), PendingReadingGlanceWidget())
 
         private val placedWidgets = MutableStateFlow(emptySet<Class<out GlanceAppWidget>>())
 

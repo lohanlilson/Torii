@@ -32,11 +32,15 @@ import kotlin.time.toDuration
 fun StatsScreenContent(
     state: StatsScreenState.Success,
     paddingValues: PaddingValues,
+    onChangeGoal: (Int) -> Unit = {},
 ) {
     LazyColumn(
         contentPadding = paddingValues,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
     ) {
+        state.reading?.let { reading ->
+            item { ToriiReadingStats(reading, onChangeGoal) }
+        }
         item {
             OverviewSection(state.overview)
         }

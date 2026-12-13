@@ -13,5 +13,6 @@ sealed interface StatsScreenState {
         val titles: StatsData.Titles,
         val chapters: StatsData.Chapters,
         val trackers: StatsData.Trackers,
+        val reading: StatsData.Reading? = null,
     ) : StatsScreenState
 }

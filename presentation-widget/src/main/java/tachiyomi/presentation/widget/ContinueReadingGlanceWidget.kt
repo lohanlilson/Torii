@@ -153,5 +153,6 @@ class ContinueReadingGlanceReceiver : GlanceAppWidgetReceiver() {
 object ContinueReadingWidgets {
     suspend fun refresh(context: Context) {
         runCatching { ContinueReadingGlanceWidget().updateAll(context) }
+        runCatching { PendingReadingGlanceWidget().updateAll(context) }
     }
 }

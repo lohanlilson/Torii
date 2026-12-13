@@ -47,6 +47,48 @@ object CloudBackup {
         }
     }
 
+    /** Name and folder of the copy anyone can see in the file manager. */
+    const val PUBLIC_FOLDER = "Documents/Torii"
+    const val PUBLIC_NAME = "Torii backup.tachibk"
+
+    /**
+     * Torii: also keeps the latest backup in Documentos/Torii, where the user sees it in any file manager and can
+     * copy it to a computer or a cloud. Android 10 and newer only, where no permission is needed. Returns its uri.
+     */
+    fun storePublic(context: Context, source: Uri): Uri? {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return null
+        return try {
+            val resolver = context.contentResolver
+            val collection = android.provider.MediaStore.Files.getContentUri("external")
+            val folder = "$PUBLIC_FOLDER/"
+            val existing = resolver.query(
+                collection,
+                arrayOf(android.provider.MediaStore.MediaColumns._ID),
+                "${android.provider.MediaStore.MediaColumns.RELATIVE_PATH}=? AND " +
+                    "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME}=?",
+                arrayOf(folder, PUBLIC_NAME),
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) android.content.ContentUris.withAppendedId(collection, cursor.getLong(0)) else null
+            }
+            val target = existing ?: resolver.insert(
+                collection,
+                android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, PUBLIC_NAME)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
+                    put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, folder)
+                },
+            ) ?: return null
+            resolver.openInputStream(source)?.use { input ->
+                resolver.openOutputStream(target, "wt")?.use { input.copyTo(it) }
+            } ?: return null
+            target
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            null
+        }
+    }
+
     /**
      * The copy brought back by Android after installing Torii again, or `null` when there is none or it was already
      * offered.

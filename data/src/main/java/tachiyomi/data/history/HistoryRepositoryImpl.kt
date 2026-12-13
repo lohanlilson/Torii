@@ -36,6 +36,23 @@ class HistoryRepositoryImpl(
             .awaitAsOneOrNull()
     }
 
+    override suspend fun getReadingActivity(
+        since: kotlin.time.Instant,
+    ): List<tachiyomi.domain.history.model.ReadingActivity> {
+        return database.historyQueries
+            .getReadingActivity(since)
+            .awaitAsList()
+            .mapNotNull { row ->
+                val readAt = row.read_at ?: return@mapNotNull null
+                tachiyomi.domain.history.model.ReadingActivity(
+                    mangaId = row.manga_id,
+                    mangaTitle = row.remote_title,
+                    readAt = readAt,
+                    readDurationMillis = row.read_duration,
+                )
+            }
+    }
+
     override suspend fun getTotalReadDuration(): Long {
         return database.historyQueries
             .getReadDuration()

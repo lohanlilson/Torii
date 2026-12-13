@@ -15,11 +15,16 @@ import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
+import kotlin.time.Duration.Companion.days
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
@@ -41,6 +46,7 @@ class StatsViewModel(
     private val getTracksPerManga: GetTracksPerManga,
     private val preferences: LibraryPreferences,
     private val trackerManager: TrackerManager,
+    private val historyRepository: tachiyomi.domain.history.repository.HistoryRepository,
 ) : ViewModel() {
 
     val state: StateFlow<StatsScreenState>
@@ -91,9 +97,60 @@ class StatsViewModel(
                     titles = titlesStatData,
                     chapters = chaptersStatData,
                     trackers = trackersStatData,
+                    reading = runCatching { getReadingStats() }.getOrNull(),
                 )
             }
         }
+    }
+
+    /** Torii: changes the weekly goal by [delta] chapters, between 1 and 500. */
+    fun changeWeeklyGoal(delta: Int) {
+        val goal = (preferences.weeklyReadingGoal.get() + delta).coerceIn(1, 500)
+        preferences.weeklyReadingGoal.set(goal)
+        state.update { current ->
+            if (current is StatsScreenState.Success && current.reading != null) {
+                current.copy(reading = current.reading.copy(weeklyGoal = goal))
+            } else {
+                current
+            }
+        }
+    }
+
+    private suspend fun getReadingStats(): StatsData.Reading {
+        val zone = kotlinx.datetime.TimeZone.currentSystemDefault()
+        val now = kotlin.time.Clock.System.now()
+        val today = now.toLocalDateTime(zone).date
+        val monthAgo = now - 30.days
+        val weekStart = today.minus(6, DateTimeUnit.DAY).atStartOfDayIn(zone)
+        val activity = historyRepository.getReadingActivity(monthAgo)
+        val week = activity.filter { it.readAt >= weekStart }
+
+        val initials = listOf("S", "T", "Q", "Q", "S", "S", "D")
+        val lastDays = (6 downTo 0).map { back ->
+            val day = today.minus(back, DateTimeUnit.DAY)
+            initials[day.dayOfWeek.ordinal] to week.count { it.readAt.toLocalDateTime(zone).date == day }
+        }
+        val top = activity.groupBy { it.mangaId }
+            .map { (id, rows) ->
+                StatsData.TopTitle(
+                    mangaId = id,
+                    title = rows.first().mangaTitle,
+                    chapters = rows.size,
+                    minutes = rows.sumOf { it.readDurationMillis } / 60_000,
+                )
+            }
+            .sortedWith(compareByDescending<StatsData.TopTitle> { it.chapters }.thenByDescending { it.minutes })
+            .take(5)
+
+        return StatsData.Reading(
+            weekChapters = week.size,
+            weekMinutes = week.sumOf { it.readDurationMillis } / 60_000,
+            monthChapters = activity.size,
+            monthMinutes = activity.sumOf { it.readDurationMillis } / 60_000,
+            lastDays = lastDays,
+            top = top,
+            weeklyGoal = preferences.weeklyReadingGoal.get(),
+        )
     }
 
     private fun getGlobalUpdateItemCount(libraryManga: List<LibraryManga>): Int {

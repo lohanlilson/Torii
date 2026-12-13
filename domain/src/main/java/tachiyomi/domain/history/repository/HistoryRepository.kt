@@ -13,6 +13,9 @@ interface HistoryRepository {
 
     suspend fun getTotalReadDuration(): Long
 
+    /** Torii: every chapter read since [since], with its manga, for the reading statistics. */
+    suspend fun getReadingActivity(since: kotlin.time.Instant): List<tachiyomi.domain.history.model.ReadingActivity>
+
     suspend fun getHistoryByMangaId(mangaId: Long): List<History>
 
     suspend fun getHistoryByMangaIds(mangaIds: List<Long>): Map<Long, List<History>>
