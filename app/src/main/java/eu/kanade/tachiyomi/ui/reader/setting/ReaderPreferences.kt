@@ -158,6 +158,14 @@ class ReaderPreferences(
 
     val grayscale: Preference<Boolean> = preferenceStore.getBoolean("pref_grayscale", false)
 
+    /** Torii: warm night filter over the pages, and how strong it is (10..100). */
+    val nightFilter: Preference<Boolean> = preferenceStore.getBoolean("torii_night_filter", false)
+
+    val nightFilterStrength: Preference<Int> = preferenceStore.getInt("torii_night_filter_strength", 45)
+
+    /** Torii: speed of the webtoon auto-scroll, 1 (slow) to 10 (fast). */
+    val autoScrollSpeed: Preference<Int> = preferenceStore.getInt("torii_auto_scroll_speed", 4)
+
     val invertedColors: Preference<Boolean> = preferenceStore.getBoolean("pref_inverted_colors", false)
 
     // endregion

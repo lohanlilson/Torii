@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.webtoon
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.graphics.PointF
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -83,6 +85,11 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
         recycler.adapter = adapter
         recycler.addOnScrollListener(
             object : RecyclerView.OnScrollListener() {
+                // Torii: a finger on the strip takes over from the auto-scroll
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    if (newState == RecyclerView.SCROLL_STATE_DRAGGING && autoScrolling) stopAutoScroll()
+                }
+
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                     onScrolled()
 
@@ -194,7 +201,43 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
      */
     override fun destroy() {
         super.destroy()
+        stopAutoScroll()
         scope.cancel()
+    }
+
+    /** Torii: whether the strip is scrolling by itself; read by the reader menu, so kept as Compose state. */
+    var autoScrolling by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    private var autoScrollRemainder = 0f
+
+    private val autoScrollStep = object : Runnable {
+        override fun run() {
+            if (!autoScrolling) return
+            val speed = readerPreferences.autoScrollSpeed.get().coerceIn(1, 10)
+            // About 18 dp a second at speed 1, up to 180 dp at 10
+            val perFrame = speed * 0.3f * activity.resources.displayMetrics.density + autoScrollRemainder
+            val px = perFrame.toInt()
+            autoScrollRemainder = perFrame - px
+            if (px > 0) recycler.scrollBy(0, px)
+            recycler.postOnAnimation(this)
+        }
+    }
+
+    /** Torii: starts or stops the auto-scroll, returning whether it is now on. */
+    fun toggleAutoScroll(): Boolean {
+        if (autoScrolling) {
+            stopAutoScroll()
+        } else {
+            autoScrolling = true
+            recycler.postOnAnimation(autoScrollStep)
+        }
+        return autoScrolling
+    }
+
+    fun stopAutoScroll() {
+        autoScrolling = false
+        recycler.removeCallbacks(autoScrollStep)
     }
 
     /**

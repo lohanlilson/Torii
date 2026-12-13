@@ -1,6 +1,8 @@
 package tachiyomi.presentation.core.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,18 +74,42 @@ fun HeadingItem(labelRes: StringResource) {
     HeadingItem(stringResource(labelRes))
 }
 
+/** Torii: sheet section title, a short carmine bar, the name in small capitals and a rule to the edge. */
 @Composable
 fun HeadingItem(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.header,
+    val colors = MaterialTheme.colorScheme
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                horizontal = SettingsItemsPaddings.Horizontal,
-                vertical = SettingsItemsPaddings.Vertical,
+                start = SettingsItemsPaddings.Horizontal,
+                end = SettingsItemsPaddings.Horizontal,
+                top = SettingsItemsPaddings.Vertical + 6.dp,
+                bottom = SettingsItemsPaddings.Vertical,
             ),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .size(width = 14.dp, height = 3.dp)
+                .background(colors.primary),
+        )
+        Text(
+            text = text.uppercase(),
+            color = colors.primary,
+            fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp),
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            letterSpacing = androidx.compose.ui.unit.TextUnit(1.4f, androidx.compose.ui.unit.TextUnitType.Sp),
+            maxLines = 1,
+        )
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(1.dp)
+                .background(colors.onBackground.copy(alpha = 0.3f)),
+        )
+    }
 }
 
 @Composable
@@ -145,18 +171,27 @@ fun CheckboxItem(label: String, pref: Preference<Boolean>) {
     )
 }
 
+/** Torii: an on/off line with the label first and the stamp-pad toggle at the end. */
 @Composable
 fun CheckboxItem(label: String, checked: Boolean, onClick: () -> Unit) {
-    BaseSettingsItem(
-        label = label,
-        widget = {
-            Checkbox(
-                checked = checked,
-                onCheckedChange = null,
-            )
-        },
-        onClick = onClick,
-    )
+    Row(
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .fillMaxWidth()
+            .padding(
+                horizontal = SettingsItemsPaddings.Horizontal,
+                vertical = SettingsItemsPaddings.Vertical,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        ToriiToggle(checked = checked)
+    }
 }
 
 @Composable

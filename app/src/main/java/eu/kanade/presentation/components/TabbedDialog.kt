@@ -1,5 +1,16 @@
 package eu.kanade.presentation.components
 
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,24 +64,53 @@ fun TabbedDialog(
 
         Column {
             Row {
-                PrimaryTabRow(
-                    modifier = Modifier.weight(1f),
-                    selectedTabIndex = pagerState.currentPage,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                // Torii: tabs as words on paper, the open one in carmine over a short carmine bar, and an ink rule
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                        .padding(start = 12.dp, top = 8.dp),
                 ) {
                     tabTitles.fastForEachIndexed { index, tab ->
-                        Tab(
-                            selected = pagerState.currentPage == index,
-                            onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                            text = { TabText(text = tab) },
-                            unselectedContentColor = MaterialTheme.colorScheme.onSurface,
-                        )
+                        val selected = pagerState.currentPage == index
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier
+                                .clickable { scope.launch { pagerState.animateScrollToPage(index) } }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = tab,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                                },
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                            )
+                            androidx.compose.foundation.layout.Box(
+                                modifier = Modifier
+                                    .padding(top = 6.dp)
+                                    .size(width = 22.dp, height = 3.dp)
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                    ),
+                            )
+                        }
                     }
                 }
 
                 tabOverflowMenuContent?.let { MoreMenu(it) }
             }
 
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)),
+            )
             HorizontalPager(
                 modifier = Modifier.animateContentSize(),
                 state = pagerState,

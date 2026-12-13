@@ -38,34 +38,6 @@ import androidx.compose.ui.unit.sp
 import tachiyomi.presentation.core.icons.ToriiIcons
 import tachiyomi.presentation.core.theme.ToriiDisplayFont
 
-/**
- * Torii: on/off switch drawn like a stamp pad, an ink outline that fills with carmine when it is on. Replaces the
- * Material switch in the settings so they don't look like any other reader.
- */
-@Composable
-fun ToriiToggle(checked: Boolean, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val knobOffset by animateDpAsState(if (checked) 20.dp else 0.dp, label = "knob")
-    val fill by animateColorAsState(if (checked) colors.primary else Color.Transparent, label = "fill")
-    val knob by animateColorAsState(if (checked) colors.onPrimary else colors.onBackground, label = "knobColor")
-    Box(
-        modifier = modifier
-            .size(width = 44.dp, height = 24.dp)
-            .clip(RoundedCornerShape(5.dp))
-            .background(fill)
-            .border(1.5.dp, if (checked) colors.primary else colors.onBackground, RoundedCornerShape(5.dp))
-            .padding(4.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .offset(x = knobOffset)
-                .size(16.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(knob),
-        )
-    }
-}
-
 /** Torii: a settings icon framed like a hanko stamp. */
 @Composable
 fun ToriiStamp(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onBackground) {

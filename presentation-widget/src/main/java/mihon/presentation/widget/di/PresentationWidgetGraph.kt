@@ -7,4 +7,5 @@ import tachiyomi.presentation.widget.BaseUpdatesGridGlanceWidget
 @ContributesTo(AppScope::class)
 interface PresentationWidgetGraph {
     fun inject(widget: BaseUpdatesGridGlanceWidget)
+    fun inject(widget: tachiyomi.presentation.widget.ContinueReadingGlanceWidget)
 }

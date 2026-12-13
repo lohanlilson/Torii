@@ -74,6 +74,10 @@ fun ReaderAppBars(
     cropEnabled: Boolean,
     onClickCropBorder: () -> Unit,
     onClickSettings: () -> Unit,
+    autoScroll: Boolean? = null,
+    onClickAutoScroll: () -> Unit = {},
+    nightFilter: Boolean = false,
+    onClickNightFilter: () -> Unit = {},
 ) {
     val backgroundColor = MaterialTheme.colorScheme
         .surfaceColorAtElevation(3.dp)
@@ -173,6 +177,10 @@ fun ReaderAppBars(
                     cropEnabled = cropEnabled,
                     onClickCropBorder = onClickCropBorder,
                     onClickSettings = onClickSettings,
+                    autoScroll = autoScroll,
+                    onClickAutoScroll = onClickAutoScroll,
+                    nightFilter = nightFilter,
+                    onClickNightFilter = onClickNightFilter,
                 )
             }
         }

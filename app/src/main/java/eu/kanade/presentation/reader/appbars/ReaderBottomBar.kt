@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import tachiyomi.presentation.core.icons.ToriiIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +31,10 @@ fun ReaderBottomBar(
     onClickCropBorder: () -> Unit,
     onClickSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    autoScroll: Boolean? = null,
+    onClickAutoScroll: () -> Unit = {},
+    nightFilter: Boolean = false,
+    onClickNightFilter: () -> Unit = {},
 ) {
     Row(
         modifier = modifier
@@ -53,6 +60,26 @@ fun ReaderBottomBar(
             Icon(
                 imageVector = if (cropEnabled) MaterialSymbols.Rounded.Crop else CustomMaterialSymbols.Rounded.CropOff,
                 contentDescription = stringResource(MR.strings.pref_crop_borders),
+            )
+        }
+
+        // Torii: auto-scroll, only in the webtoon modes
+        if (autoScroll != null) {
+            IconButton(onClick = onClickAutoScroll) {
+                Icon(
+                    imageVector = if (autoScroll) ToriiIcons.Pause else ToriiIcons.Play,
+                    contentDescription = if (autoScroll) "Parar rolagem automática" else "Rolagem automática",
+                    tint = if (autoScroll) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                )
+            }
+        }
+
+        // Torii: warm night filter
+        IconButton(onClick = onClickNightFilter) {
+            Icon(
+                imageVector = ToriiIcons.Moon,
+                contentDescription = "Filtro noturno",
+                tint = if (nightFilter) MaterialTheme.colorScheme.primary else LocalContentColor.current,
             )
         }
 

@@ -53,6 +53,8 @@ object ToriiIcons {
     val Chart by lazy { icon("Chart", "M4 20h16M7 20v-6M12 20V8M17 20V10") }
     val Mask by lazy { icon("Mask", "M3 9c3-2 15-2 18 0-1 6-4 7-6 6l-3-2-3 2c-2 1-5 0-6-6z") }
     val Offline by lazy { icon("Offline", "M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11-1 4 4 0 0 0 1 9z", "M3 3l18 18") }
+    val Pause by lazy { icon("Pause", "M8 5v14M16 5v14") }
+    val Moon by lazy { icon("Moon", "M20 14a8 8 0 1 1-10-10 6 6 0 0 0 10 10z") }
     val Chevron by lazy { icon("Chevron", "M9 5l7 7-7 7") }
 
     private fun circle(cx: Float, cy: Float, r: Float): String =

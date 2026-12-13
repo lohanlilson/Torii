@@ -1,6 +1,9 @@
 package eu.kanade.presentation.library.components
 
 import androidx.compose.foundation.background
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -116,6 +119,15 @@ internal fun ToriiLibraryHeader(
                 },
                 fontSize = 13.sp,
                 color = colors.onSurfaceVariant,
+            )
+        }
+        val duplicates = remember(allItems) { duplicateIds(allItems).size }
+        if (duplicates > 0) {
+            Text(
+                text = "$duplicates entradas repetidas na estante (mesmo título em fontes diferentes)",
+                fontSize = 12.sp,
+                color = colors.primary,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp),
             )
         }
         if (resume != null) {
@@ -299,6 +311,10 @@ internal fun ToriiLibraryList(
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    remember { eu.kanade.tachiyomi.data.library.ToriiAltSources.load(context) }
+    val findings by eu.kanade.tachiyomi.data.library.ToriiAltSources.findings.collectAsState()
+    val duplicates = remember(items) { duplicateIds(items) }
     FastScrollLazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding + PaddingValues(start = 10.dp, end = 20.dp, bottom = 24.dp),
@@ -317,6 +333,8 @@ internal fun ToriiLibraryList(
             ToriiLibraryRow(
                 index = index,
                 item = item,
+                finding = findings[item.id],
+                duplicate = item.id in duplicates,
                 selected = item.id in selection,
                 onClick = { onClick(item.libraryManga) },
                 onLongClick = { onLongClick(item.libraryManga) },
@@ -329,6 +347,8 @@ internal fun ToriiLibraryList(
 private fun ToriiLibraryRow(
     index: Int,
     item: LibraryItem,
+    finding: eu.kanade.tachiyomi.data.library.AltFinding?,
+    duplicate: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -375,6 +395,46 @@ private fun ToriiLibraryRow(
                 Meta(ToriiIcons.Book, "${manga.readCount}/${manga.totalChapters}")
                 manga.latestUpload?.let { Meta(ToriiIcons.Clock, it.ago()) }
                 if (item.downloadCount > 0) Meta(ToriiIcons.Download, item.downloadCount.toString())
+                manga.forecast()?.let { (text, late) ->
+                    Meta(ToriiIcons.Bell, text, if (late) colors.primary else null)
+                }
+            }
+            if (finding != null) {
+                val navigator = cafe.adriel.voyager.navigator.LocalNavigator.current
+                Row(
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                        .background(colors.primary.copy(alpha = 0.1f))
+                        .clickable {
+                            navigator?.push(mihon.feature.migration.config.MigrationConfigScreen(manga.id))
+                        }
+                        .padding(horizontal = 6.dp, vertical = 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(ToriiIcons.Sync, contentDescription = null, tint = colors.primary, modifier = Modifier.size(13.dp))
+                    Text(
+                        text = if (finding.reserve) {
+                            "Fonte parada · continua em ${finding.sourceName}"
+                        } else {
+                            "Cap. ${finding.latestText} em ${finding.sourceName}"
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (duplicate) {
+                Text(
+                    text = "Repetido na estante",
+                    fontSize = 11.sp,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
         }
         if (item.unreadCount > 0) {
@@ -402,8 +462,8 @@ private fun ToriiLibraryRow(
 }
 
 @Composable
-private fun Meta(icon: ImageVector, text: String) {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
+private fun Meta(icon: ImageVector, text: String, tint: Color? = null) {
+    val color = tint ?: MaterialTheme.colorScheme.onSurfaceVariant
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(13.dp))
         Text(text, fontSize = 12.sp, color = color, maxLines = 1)
@@ -422,3 +482,56 @@ private fun Instant.ago(): String {
     }
 }
 
+/** Torii: a title reduced to letters and digits, so the same work from two sources matches. */
+private fun titleKey(title: String): String =
+    Normalizer.normalize(title.lowercase(), Normalizer.Form.NFD)
+        .replace(Regex("\\p{Mn}+"), "")
+        .replace(Regex("[^a-z0-9]"), "")
+
+/** Torii: ids of shelf entries that are the same work as another entry, usually added from two sources. */
+internal fun duplicateIds(items: List<LibraryItem>): Set<Long> =
+    items.groupBy { titleKey(it.libraryManga.manga.title) }
+        .filter { (key, group) -> key.length >= 3 && group.size > 1 }
+        .values
+        .flatten()
+        .map { it.id }
+        .toSet()
+
+/**
+ * Torii: when the next chapter should come, from the title's release rhythm, and whether it is late. Finished titles
+ * and titles without a known rhythm get nothing.
+ */
+private fun LibraryManga.forecast(): Pair<String, Boolean>? {
+    val status = manga.status.toInt()
+    if (status == eu.kanade.tachiyomi.source.model.SManga.COMPLETED ||
+        status == eu.kanade.tachiyomi.source.model.SManga.CANCELLED ||
+        status == eu.kanade.tachiyomi.source.model.SManga.PUBLISHING_FINISHED
+    ) {
+        return null
+    }
+    val interval = kotlin.math.abs(manga.fetchInterval)
+    if (interval <= 0) return null
+    val last = latestUpload ?: return null
+    val expected = last + interval.days
+    val now = Clock.System.now()
+    val grace = maxOf(2, interval / 2).days
+    return when {
+        now > expected + grace -> "atrasado ${(now - expected).inWholeDays} d" to true
+        now >= expected -> "sai hoje?" to false
+        else -> {
+            val zone = java.time.ZoneId.systemDefault()
+            val day = java.time.Instant.ofEpochMilli(expected.toEpochMilliseconds()).atZone(zone).toLocalDate()
+            val today = java.time.LocalDate.now(zone)
+            val daysUntil = java.time.temporal.ChronoUnit.DAYS.between(today, day)
+            val label = when {
+                daysUntil <= 0L -> "hoje"
+                daysUntil == 1L -> "amanhã"
+                daysUntil < 7L -> WEEKDAYS[day.dayOfWeek.value - 1]
+                else -> "%02d/%02d".format(day.dayOfMonth, day.monthValue)
+            }
+            "prev. $label" to false
+        }
+    }
+}
+
+private val WEEKDAYS = listOf("seg", "ter", "qua", "qui", "sex", "sáb", "dom")

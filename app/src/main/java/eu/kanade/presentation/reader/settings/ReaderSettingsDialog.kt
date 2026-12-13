@@ -26,6 +26,7 @@ fun ReaderSettingsDialog(
     viewModel: ReaderSettingsViewModel,
 ) {
     val tabTitles = listOf(
+        "Rápido",
         stringResource(MR.strings.pref_category_reading_mode),
         stringResource(MR.strings.pref_category_general),
         stringResource(MR.strings.custom_filter),
@@ -45,7 +46,7 @@ fun ReaderSettingsDialog(
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
 
             LaunchedEffect(pagerState.currentPage) {
-                if (pagerState.currentPage == 2) {
+                if (pagerState.currentPage == 3) {
                     window?.setDimAmount(0f)
                     onHideMenus()
                 } else {
@@ -60,9 +61,10 @@ fun ReaderSettingsDialog(
                     .verticalScroll(rememberScrollState()),
             ) {
                 when (page) {
-                    0 -> ReadingModePage(viewModel)
-                    1 -> GeneralPage(viewModel)
-                    2 -> ColorFilterPage(viewModel)
+                    0 -> QuickPage(viewModel)
+                    1 -> ReadingModePage(viewModel)
+                    2 -> GeneralPage(viewModel)
+                    3 -> ColorFilterPage(viewModel)
                 }
             }
         }

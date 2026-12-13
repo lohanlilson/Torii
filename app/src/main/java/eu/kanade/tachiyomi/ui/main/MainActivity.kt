@@ -488,6 +488,22 @@ class MainActivity : BaseActivity() {
             Constants.SHORTCUT_HISTORY -> HomeScreen.Tab.History
             Constants.SHORTCUT_SOURCES -> HomeScreen.Tab.Browse(false)
             Constants.SHORTCUT_EXTENSIONS -> HomeScreen.Tab.Browse(true)
+            Constants.SHORTCUT_CONTINUE_READING -> {
+                // Torii: from the "Continuar lendo" widget, straight to the chapter read last
+                lifecycleScope.launch {
+                    val chapter = appGraph.getNextChapters.await(onlyUnread = false).firstOrNull()
+                    if (chapter != null) {
+                        startActivity(
+                            eu.kanade.tachiyomi.ui.reader.ReaderActivity.newIntent(
+                                this@MainActivity,
+                                chapter.mangaId,
+                                chapter.id,
+                            ),
+                        )
+                    }
+                }
+                null
+            }
             Constants.SHORTCUT_DOWNLOADS -> {
                 navigator.popUntilRoot()
                 HomeScreen.Tab.More(toDownloads = true)

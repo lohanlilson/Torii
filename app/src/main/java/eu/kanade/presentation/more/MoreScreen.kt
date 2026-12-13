@@ -118,6 +118,22 @@ fun MoreScreen(
                 )
             }
             item {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                TextPreferenceWidget(
+                    title = "Procurar fontes mais avançadas",
+                    subtitle = "Confere em outras fontes se seus títulos já têm capítulos à frente",
+                    icon = ToriiIcons.Sync,
+                    onPreferenceClick = {
+                        eu.kanade.tachiyomi.data.library.ToriiDailyWorker.runNow(context)
+                        android.widget.Toast.makeText(
+                            context,
+                            "Procurando… o resultado aparece na estante e numa notificação",
+                            android.widget.Toast.LENGTH_LONG,
+                        ).show()
+                    },
+                )
+            }
+            item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.categories),
                     icon = ToriiIcons.Tag,

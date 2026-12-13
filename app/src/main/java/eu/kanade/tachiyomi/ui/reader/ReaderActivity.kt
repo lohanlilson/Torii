@@ -366,6 +366,12 @@ class ReaderActivity : BaseActivity() {
     override fun onPause() {
         viewModel.saveHistory()
         super.onPause()
+        // Torii: the "Continuar lendo" widget follows the chapter read last, once the history above is written
+        val appContext = applicationContext
+        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycleScope.launch {
+            kotlinx.coroutines.delay(1500)
+            tachiyomi.presentation.widget.ContinueReadingWidgets.refresh(appContext)
+        }
     }
 
     /**
@@ -458,6 +464,19 @@ class ReaderActivity : BaseActivity() {
             colorBlendMode = colorOverlayBlendMode,
         )
 
+        // Torii: warm night filter, multiplied over the page so whites turn amber and blacks stay black
+        val nightFilter by readerPreferences.nightFilter.collectAsState()
+        val nightStrength by readerPreferences.nightFilterStrength.collectAsState()
+        if (nightFilter) {
+            androidx.compose.foundation.Canvas(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+                drawRect(
+                    color = androidx.compose.ui.graphics.Color(0xFFFFA04A)
+                        .copy(alpha = (nightStrength.coerceIn(10, 100) / 100f) * 0.6f),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.Multiply,
+                )
+            }
+        }
+
         if (flashOnPageChange) {
             DisplayRefreshHost(hostState = displayRefreshHost)
         }
@@ -478,6 +497,7 @@ class ReaderActivity : BaseActivity() {
         )
         val verticalNavigatorOnLeft by readerPreferences.verticalNavigatorOnLeft.collectAsState()
         val verticalNavigatorHeight by readerPreferences.verticalNavigatorHeight.collectAsState()
+        val nightFilterOn by readerPreferences.nightFilter.collectAsState()
 
         ReaderAppBars(
             visible = state.menuVisible,
@@ -535,6 +555,21 @@ class ReaderActivity : BaseActivity() {
                 menuToggleToast = toast(if (enabled) MR.strings.on else MR.strings.off)
             },
             onClickSettings = viewModel::openSettingsDialog,
+            autoScroll = (state.viewer as? eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer)?.autoScrolling,
+            onClickAutoScroll = {
+                val webtoon = state.viewer as? eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
+                if (webtoon != null && webtoon.toggleAutoScroll()) {
+                    // Out of the way so the strip can be read while it moves
+                    setMenuVisibility(false)
+                }
+            },
+            nightFilter = nightFilterOn,
+            onClickNightFilter = {
+                val enabled = !readerPreferences.nightFilter.get()
+                readerPreferences.nightFilter.set(enabled)
+                menuToggleToast?.cancel()
+                menuToggleToast = toast(if (enabled) "Filtro noturno ligado" else "Filtro noturno desligado")
+            },
         )
     }
 
