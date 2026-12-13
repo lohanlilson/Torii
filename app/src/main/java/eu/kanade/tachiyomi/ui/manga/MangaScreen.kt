@@ -5,9 +5,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -29,7 +32,10 @@ import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.manga.ChapterSettingsDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.presentation.manga.EditCoverAction
+import eu.kanade.presentation.manga.LocalToriiMangaExtras
 import eu.kanade.presentation.manga.MangaScreen
+import eu.kanade.presentation.manga.ToriiLinks
+import eu.kanade.presentation.manga.ToriiMangaExtras
 import eu.kanade.presentation.manga.components.DeleteChaptersDialog
 import eu.kanade.presentation.manga.components.MangaCoverDialog
 import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
@@ -106,6 +112,29 @@ class MangaScreen(
             }
         }
 
+        // Torii: sources joined to this manga, their chapters ahead and the reading kept in step
+        var joinVersion by remember { mutableIntStateOf(0) }
+        var refreshJoined by remember { mutableStateOf(true) }
+        val readCount = successState.chapters.count { it.chapter.read }
+        val joined by produceState(ToriiJoinedLoader.EMPTY, successState.manga.id, readCount, joinVersion) {
+            value = withContext(Dispatchers.IO) {
+                ToriiJoinedLoader.load(context, successState.manga.id, refreshJoined)
+            }
+            refreshJoined = false
+        }
+        val toriiExtras = ToriiMangaExtras(
+            onJoinSource = { navigator.push(JoinSourceScreen(successState.manga.id)) }
+                .takeIf { successState.manga.favorite },
+            joinedSources = joined.sources,
+            extras = joined.extras,
+            onOpenExtra = { context.startActivity(ReaderActivity.newIntent(context, it.mangaId, it.chapterId)) },
+            onUnjoin = {
+                ToriiLinks.clear(context, successState.manga.id)
+                joinVersion++
+            },
+        )
+
+        CompositionLocalProvider(LocalToriiMangaExtras provides toriiExtras) {
         MangaScreen(
             state = successState,
             snackbarHostState = viewModel.snackbarHostState,
@@ -171,6 +200,7 @@ class MangaScreen(
             onAllChapterSelected = viewModel::toggleAllSelection,
             onInvertSelection = viewModel::invertSelection,
         )
+        }
 
         var showScanlatorsDialog by remember { mutableStateOf(false) }
 

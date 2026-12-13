@@ -48,6 +48,7 @@ fun MangaToolbar(
     backgroundAlphaProvider: () -> Float,
     modifier: Modifier = Modifier,
 ) {
+    val joinSource = eu.kanade.presentation.manga.LocalToriiMangaExtras.current.onJoinSource
     val isActionMode = actionModeCounter > 0
     AppBar(
         titleContent = {
@@ -131,6 +132,9 @@ fun MangaToolbar(
                                 onClick = onClickMigrate,
                             ),
                         )
+                    }
+                    joinSource?.let {
+                        add(AppBar.OverflowAction(title = "Juntar com outra fonte", onClick = it))
                     }
                     if (onClickShare != null) {
                         add(

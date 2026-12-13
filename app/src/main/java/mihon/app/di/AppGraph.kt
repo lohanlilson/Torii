@@ -118,6 +118,9 @@ interface AppGraph : ViewModelGraph {
 
     val getFavorites: GetFavorites
     val getNextChapters: tachiyomi.domain.history.interactor.GetNextChapters
+    val getMangaById: tachiyomi.domain.manga.interactor.GetManga
+    val setReadStatus: eu.kanade.domain.chapter.interactor.SetReadStatus
+    val updateMangaFromRemote: mihon.domain.source.interactor.UpdateMangaFromRemote
     val getChaptersByMangaId: tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
     val getCategories: GetCategories
     val resetViewerFlags: ResetViewerFlags

@@ -431,6 +431,8 @@ private fun MangaScreenSmallImpl(
                         )
                     }
 
+                    item(key = "torii-extra-chapters") { ToriiExtraChaptersBlock() }
+
                     sharedChapterItems(
                         manga = state.manga,
                         chapters = listItem,
@@ -659,6 +661,8 @@ fun MangaScreenLargeImpl(
                                     onClick = onFilterButtonClicked,
                                 )
                             }
+
+                            item(key = "torii-extra-chapters") { ToriiExtraChaptersBlock() }
 
                             sharedChapterItems(
                                 manga = state.manga,
