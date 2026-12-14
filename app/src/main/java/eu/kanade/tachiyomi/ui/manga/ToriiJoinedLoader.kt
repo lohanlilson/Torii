@@ -24,7 +24,7 @@ object ToriiJoinedLoader {
         return try {
             val primary = graph.getChaptersByMangaId.await(mangaId).filter { it.chapterNumber >= 0 }
             val primaryRead = primary.filter { it.read }.map { it.chapterNumber }.toSet()
-            val maxPrimary = primary.maxOfOrNull { it.chapterNumber } ?: -1.0
+            val maxPrimary = eu.kanade.tachiyomi.data.library.ToriiAheadSwitcher.plausibleLatest(primary) ?: -1.0
             val sources = mutableListOf<String>()
             val extras = linkedMapOf<Double, ExtraChapter>()
             for (id in links) {
@@ -45,7 +45,8 @@ object ToriiJoinedLoader {
                     .takeIf { it.isNotEmpty() }
                     ?.let { graph.setReadStatus.await(true, *it.toTypedArray()) }
 
-                chapters.filter { it.chapterNumber > maxPrimary }
+                val plausible = eu.kanade.tachiyomi.data.library.ToriiAheadSwitcher.plausibleLatest(chapters) ?: -1.0
+                chapters.filter { it.chapterNumber > maxPrimary && it.chapterNumber <= plausible }
                     .forEach { chapter ->
                         extras.getOrPut(chapter.chapterNumber) {
                             ExtraChapter(

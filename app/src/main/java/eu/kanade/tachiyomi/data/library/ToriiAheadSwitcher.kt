@@ -42,15 +42,14 @@ object ToriiAheadSwitcher {
     private suspend fun check(context: Context, graph: AppGraph, original: Manga): Switch? {
         val current = graph.getMangaById.await(original.id)?.takeIf { it.favorite } ?: return null
         val currentChapters = graph.getChaptersByMangaId.await(current.id)
-        val currentLatest = ChapterProgress.of(currentChapters.map { it.chapterNumber }).latest ?: -1.0
+        val currentLatest = plausibleLatest(currentChapters) ?: -1.0
 
         // The furthest joined source, after checking each for new chapters
         var best: Pair<Manga, Double>? = null
         for (id in ToriiLinks.get(context, current.id)) {
             val joined = graph.getMangaById.await(id) ?: continue
             runCatching { graph.updateMangaFromRemote(joined, fetchChapters = true) }
-            val latest = ChapterProgress.of(graph.getChaptersByMangaId.await(id).map { it.chapterNumber }).latest
-                ?: continue
+            val latest = plausibleLatest(graph.getChaptersByMangaId.await(id)) ?: continue
             if (latest > (best?.second ?: currentLatest)) best = joined to latest
         }
         val (target, targetLatest) = best ?: return null
@@ -69,10 +68,30 @@ object ToriiAheadSwitcher {
 
         val moved = graph.getMangaById.await(target.id)?.takeIf { it.favorite } ?: return null
         val chapters = graph.getChaptersByMangaId.await(moved.id).filter { !it.read }
-        val newChapters = chapters.filter { it.chapterNumber > currentLatest }
+        val newChapters = chapters.filter { it.chapterNumber > currentLatest && it.chapterNumber <= targetLatest }
         val toDownload = chapters
-            .filter { it.chapterNumber > currentLatest || it.chapterNumber in downloadedUnread }
+            .filter { (it.chapterNumber > currentLatest && it.chapterNumber <= targetLatest) || it.chapterNumber in downloadedUnread }
             .distinctBy { it.chapterNumber }
         return Switch(moved, newChapters, toDownload)
+    }
+
+    /**
+     * The last chapter that looks real. Sources sometimes list an old chapter under a number ahead (e.g. "192" put up
+     * before 190 and 191); a top chapter whose upload date is older than the chapters below it is left out.
+     */
+    fun plausibleLatest(chapters: List<Chapter>): Double? {
+        val numbers = ChapterProgress.of(chapters.map { it.chapterNumber }).latest ?: return null
+        val sorted = chapters.filter { it.chapterNumber in 0.0..numbers }.sortedByDescending { it.chapterNumber }
+        val day = 24L * 60 * 60 * 1000
+        for ((index, chapter) in sorted.withIndex()) {
+            if (index >= 5) return chapter.chapterNumber
+            val date = chapter.dateUpload?.toEpochMilliseconds()?.takeIf { it > 0 } ?: return chapter.chapterNumber
+            val newestBelow = sorted.drop(index + 1)
+                .filter { it.chapterNumber < chapter.chapterNumber }
+                .mapNotNull { it.dateUpload?.toEpochMilliseconds()?.takeIf { d -> d > 0 } }
+                .maxOrNull() ?: return chapter.chapterNumber
+            if (date >= newestBelow - day) return chapter.chapterNumber
+        }
+        return sorted.lastOrNull()?.chapterNumber
     }
 }
