@@ -42,6 +42,7 @@ fun GlobalSearchCardRow(
         items(titles) {
             val title by getManga(it)
             MangaItem(
+                manga = title,
                 title = title.title,
                 cover = title.asMangaCover(),
                 isFavorite = title.favorite,
@@ -54,6 +55,7 @@ fun GlobalSearchCardRow(
 
 @Composable
 private fun MangaItem(
+    manga: Manga,
     title: String,
     cover: MangaCover,
     isFavorite: Boolean,
@@ -67,6 +69,9 @@ private fun MangaItem(
             coverData = cover,
             coverBadgeStart = {
                 InLibraryBadge(enabled = isFavorite)
+            },
+            coverBadgeEnd = {
+                LatestChapterBadge(manga)
             },
             coverAlpha = if (isFavorite) CommonMangaItemDefaults.BrowseFavoriteCoverAlpha else 1f,
             onClick = onClick,
