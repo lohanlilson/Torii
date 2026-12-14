@@ -52,7 +52,7 @@ data class ToriiScore(val score: Double, val site: String) {
  */
 object ToriiRating {
 
-    private const val PREFS = "torii_ratings_v3"
+    private const val PREFS = "torii_ratings_v4"
     private val KEEP_FOR = TimeUnit.DAYS.toMillis(7)
     private val KEEP_MISS_FOR = TimeUnit.DAYS.toMillis(2)
     private val levenshtein = NormalizedLevenshtein()
@@ -116,7 +116,7 @@ object ToriiRating {
 
         val found = semaphore.withPermit {
             // MangaDex knows the names in Portuguese and links to AniList and MangaUpdates
-            safe { viaMangaDex(context, manga.title) } ?: run {
+            safe { viaMangaDex(context, manga.title) } ?: safe { viaAuthors(context, manga) } ?: run {
                 val titles = buildList {
                     add(manga.title)
                     // The same title in the joined sources, often under another name
@@ -174,8 +174,8 @@ object ToriiRating {
         val graph = context.appGraph
         val url = "https://api.mangadex.org/manga?limit=5&title=" + java.net.URLEncoder.encode(title, "UTF-8") +
             "&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic"
-        val response = runCatching { graph.networkHelper.client.newCall(GET(url)).awaitSuccess() }.getOrNull()
-            ?: return null
+        // MangaDex sends browser-like clients to a challenge page; it wants the app to name itself
+        val response = graph.networkHelper.client.newCall(GET(url, MANGADEX_HEADERS)).awaitSuccess()
         val data = graph.json.parseToJsonElement(response.body.string()).jsonObject["data"] as? JsonArray ?: return null
         for (node in data) {
             val attributes = (node as? JsonObject)?.get("attributes") as? JsonObject ?: continue
@@ -195,6 +195,80 @@ object ToriiRating {
         return null
     }
 
+    /**
+     * Manhwas are often only known by their English name. Their authors, though, are written the same way: the works
+     * of the author (and of the artist) on MangaUpdates narrow it to the one, or the one whose name is the same in
+     * English ("Regressão Absoluta" and "Absolute Regression").
+     */
+    private suspend fun viaAuthors(context: Context, manga: Manga): ToriiScore? {
+        val names = listOfNotNull(manga.author, manga.artist)
+            .flatMap { it.split(',', '/', '&', ';') }
+            .map { it.trim() }
+            .filter { it.length >= 3 && !it.contains("desconhecid", ignoreCase = true) }
+            .distinctBy { squash(it) }
+            .take(2)
+        if (names.isEmpty()) return null
+        val works = names.mapNotNull { authorWorks(context, it) }
+        if (works.isEmpty()) return null
+        val shared = works.map { it.keys }.reduce { a, b -> a intersect b }
+        val pool = when {
+            works.size > 1 && shared.size == 1 -> return mangaUpdatesById(context, shared.first())
+            works.size > 1 && shared.isNotEmpty() -> works.first().filterKeys { it in shared }
+            else -> works.fold(emptyMap<Long, String>()) { acc, map -> acc + map }
+        }
+        if (pool.size == 1) return mangaUpdatesById(context, pool.keys.first())
+        // Several works: the one whose words look like the title's ("absoluta" / "absolute")
+        val scored = pool.map { (id, title) -> id to likeness(manga.title, title) }.sortedByDescending { it.second }
+        val best = scored.firstOrNull() ?: return null
+        if (best.second < 0.5 || (scored.getOrNull(1)?.second ?: 0.0) == best.second) return null
+        return mangaUpdatesById(context, best.first)
+    }
+
+    private fun squash(name: String) = normalize(name).replace(" ", "")
+
+    /** MangaUpdates' works of [author], without novels, by id. Null when the author isn't found. */
+    private suspend fun authorWorks(context: Context, author: String): Map<Long, String>? {
+        val graph = context.appGraph
+        val search = buildJsonObject { put("search", author) }.toString().toRequestBody(JSON_TYPE)
+        val found = graph.networkHelper.client
+            .newCall(POST("https://api.mangaupdates.com/v1/authors/search", body = search)).awaitSuccess()
+        val results = graph.json.parseToJsonElement(found.body.string()).jsonObject["results"] as? JsonArray
+            ?: return null
+        val record = results.asSequence()
+            .mapNotNull { (it as? JsonObject)?.get("record") as? JsonObject }
+            .firstOrNull { rec ->
+                val name = (rec["name"] as? JsonPrimitive)?.text() ?: return@firstOrNull false
+                levenshtein.similarity(squash(name), squash(author)) >= 0.75
+            } ?: return null
+        val id = (record["id"] as? JsonPrimitive)?.text() ?: return null
+        val body = buildJsonObject { put("orderby", "year") }.toString().toRequestBody(JSON_TYPE)
+        val list = graph.networkHelper.client
+            .newCall(POST("https://api.mangaupdates.com/v1/authors/$id/series", body = body)).awaitSuccess()
+        val series = graph.json.parseToJsonElement(list.body.string()).jsonObject["series_list"] as? JsonArray
+            ?: return null
+        return series.mapNotNull { node ->
+            val item = node as? JsonObject ?: return@mapNotNull null
+            val title = (item["title"] as? JsonPrimitive)?.text() ?: return@mapNotNull null
+            if (title.contains("(Novel)", ignoreCase = true)) return@mapNotNull null
+            val seriesId = (item["series_id"] as? JsonPrimitive)?.text()?.toLongOrNull() ?: return@mapNotNull null
+            seriesId to title
+        }.toMap().takeIf { it.isNotEmpty() }
+    }
+
+    /** Share of the title's words that have a look-alike in [other], e.g. "regressao" and "regression". */
+    private fun likeness(title: String, other: String): Double {
+        val stop = setOf("de", "da", "do", "das", "dos", "a", "o", "as", "os", "e", "um", "uma", "the", "of", "to", "and", "se")
+        val mine = normalize(title).split(' ').filter { it.length >= 3 && it !in stop }
+        val theirs = normalize(other).split(' ').filter { it.length >= 3 && it !in stop }
+        if (mine.isEmpty() || theirs.isEmpty()) return 0.0
+        val hits = mine.count { word ->
+            theirs.any { it.take(4) == word.take(4) || levenshtein.similarity(it, word) >= 0.6 }
+        }
+        return hits.toDouble() / mine.size
+    }
+
+    private val MANGADEX_HEADERS = okhttp3.Headers.headersOf("User-Agent", "Torii (github.com/lohanlilson/Torii)")
+
     private suspend fun anilistById(context: Context, id: Int): ToriiScore? {
         val graph = context.appGraph
         val body = buildJsonObject {
@@ -208,9 +282,11 @@ object ToriiRating {
     }
 
     /** MangaDex gives MangaUpdates' old id, in base 36; the API takes it as a number. */
-    private suspend fun mangaUpdatesById(context: Context, id: String): ToriiScore? {
+    private suspend fun mangaUpdatesById(context: Context, id: String): ToriiScore? =
+        id.toLongOrNull(36)?.let { mangaUpdatesById(context, it) }
+
+    private suspend fun mangaUpdatesById(context: Context, numeric: Long): ToriiScore? {
         val graph = context.appGraph
-        val numeric = id.toLongOrNull(36) ?: return null
         val response = runCatching {
             graph.networkHelper.client.newCall(GET("https://api.mangaupdates.com/v1/series/$numeric")).awaitSuccess()
         }.getOrNull() ?: return null

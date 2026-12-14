@@ -65,7 +65,10 @@ class GetAlternativeTitles(
                 .addQueryParameter("limit", "5")
                 .apply { CONTENT_RATINGS.forEach { addQueryParameter("contentRating[]", it) } }
                 .build()
-            val response = network.client.newCall(GET(url)).awaitSuccess()
+            // MangaDex sends browser-like clients to a challenge page; it wants the app to name itself
+            val response = network.client
+                .newCall(GET(url, okhttp3.Headers.headersOf("User-Agent", "Torii (github.com/lohanlilson/Torii)")))
+                .awaitSuccess()
             val data = json.parseToJsonElement(response.body.string()).jsonObject["data"]?.jsonArray
                 ?: return@withContext emptyList()
 
