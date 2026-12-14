@@ -21,6 +21,7 @@ import eu.kanade.tachiyomi.ui.browse.extension.extensionsTab
 import eu.kanade.tachiyomi.ui.browse.migration.sources.migrateSourceTab
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.browse.foryou.forYouTab
+import eu.kanade.tachiyomi.ui.browse.toprated.topRatedTab
 import eu.kanade.tachiyomi.ui.browse.source.sourcesTab
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import kotlinx.coroutines.channels.BufferOverflow
@@ -65,6 +66,7 @@ data object BrowseTab : Tab {
 
         val tabs = listOf(
             forYouTab(),
+            topRatedTab(),
             sourcesTab(),
             extensionsTab(extensionsViewModel),
             migrateSourceTab(),
@@ -81,7 +83,7 @@ data object BrowseTab : Tab {
         )
         LaunchedEffect(Unit) {
             switchToExtensionTabChannel.receiveAsFlow()
-                .collectLatest { state.scrollToPage(2) }
+                .collectLatest { state.scrollToPage(3) }
         }
 
         LaunchedEffect(Unit) {

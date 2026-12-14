@@ -367,6 +367,7 @@ private fun MangaAndSourceTitlesLarge(
             author = manga.author,
             artist = manga.artist,
             status = manga.status,
+            manga = manga,
             source = source,
             isStubSource = isStubSource,
             doSearch = doSearch,
@@ -440,6 +441,7 @@ private fun MangaAndSourceTitlesSmall(
                 author = manga.author,
                 artist = manga.artist,
                 status = manga.status,
+                manga = manga,
                 source = source,
                 isStubSource = isStubSource,
                 doSearch = doSearch,
@@ -454,6 +456,7 @@ private fun ColumnScope.MangaContentInfo(
     author: String?,
     artist: String?,
     status: Long,
+    manga: Manga,
     source: Source,
     isStubSource: Boolean,
     doSearch: (query: String, global: Boolean) -> Unit,
@@ -575,6 +578,8 @@ private fun ColumnScope.MangaContentInfo(
             )
         }
     }
+    // Torii: the users' score from AniList or MangaUpdates
+    eu.kanade.presentation.manga.ToriiRatingRow(manga = manga, modifier = Modifier.padding(top = 2.dp))
     Spacer(modifier = Modifier.height(2.dp))
     Row(
         modifier = Modifier.secondaryItemAlpha(),
