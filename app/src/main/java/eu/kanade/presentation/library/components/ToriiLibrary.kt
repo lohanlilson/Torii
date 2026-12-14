@@ -309,6 +309,9 @@ private fun ToriiLibraryRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                eu.kanade.presentation.manga.rememberToriiScore(manga.manga)?.let {
+                    Text("★ ${it.text}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.primary, maxLines = 1)
+                }
                 Meta(ToriiIcons.Book, "${manga.readCount}/${manga.totalChapters}")
                 manga.latestUpload?.let { Meta(ToriiIcons.Clock, it.ago()) }
                 if (item.downloadCount > 0) Meta(ToriiIcons.Download, item.downloadCount.toString())

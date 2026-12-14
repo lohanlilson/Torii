@@ -13,10 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import com.aallam.similarity.NormalizedLevenshtein
+import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.awaitSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -47,7 +50,7 @@ data class ToriiScore(val score: Double, val site: String) {
  */
 object ToriiRating {
 
-    private const val PREFS = "torii_ratings"
+    private const val PREFS = "torii_ratings_v2"
     private val KEEP_FOR = TimeUnit.DAYS.toMillis(7)
     private val KEEP_MISS_FOR = TimeUnit.DAYS.toMillis(2)
     private val levenshtein = NormalizedLevenshtein()
@@ -99,14 +102,23 @@ object ToriiRating {
         }
 
         val graph = context.appGraph
-        val titles = buildList {
-            add(manga.title)
-            addAll(runCatching { graph.getAlternativeTitles.await(manga.title, manga) }.getOrDefault(emptyList()))
-        }.distinctBy { normalize(it) }.take(4)
-
         val found = try {
-            titles.firstNotNullOfOrNull { anilist(context, it) }
-                ?: titles.firstNotNullOfOrNull { mangaUpdates(context, it) }
+            semaphore.withPermit {
+                // MangaDex knows the names in Portuguese and links to AniList and MangaUpdates
+                viaMangaDex(context, manga.title) ?: run {
+                    val titles = buildList {
+                        add(manga.title)
+                        addAll(
+                            runCatching { graph.getAlternativeTitles.await(manga.title, manga) }
+                                .getOrDefault(emptyList()),
+                        )
+                        // "Título: subtítulo" is often known by the first part only
+                        manga.title.substringBefore(':').trim().takeIf { it.length >= 8 && it != manga.title }?.let(::add)
+                    }.distinctBy { normalize(it) }.take(5)
+                    titles.firstNotNullOfOrNull { anilist(context, it) }
+                        ?: titles.firstNotNullOfOrNull { mangaUpdates(context, it) }
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -116,6 +128,58 @@ object ToriiRating {
             .putString(key, "${found?.score ?: "x"}|${found?.site.orEmpty()}|${System.currentTimeMillis()}")
             .apply()
         found
+    }
+
+    private val semaphore = Semaphore(2)
+
+    private suspend fun viaMangaDex(context: Context, title: String): ToriiScore? {
+        val graph = context.appGraph
+        val url = "https://api.mangadex.org/manga?limit=5&title=" + java.net.URLEncoder.encode(title, "UTF-8") +
+            "&contentRating[]=safe&contentRating[]=suggestive&contentRating[]=erotica&contentRating[]=pornographic"
+        val response = runCatching { graph.networkHelper.client.newCall(GET(url)).awaitSuccess() }.getOrNull()
+            ?: return null
+        val data = graph.json.parseToJsonElement(response.body.string()).jsonObject["data"] as? JsonArray ?: return null
+        for (node in data) {
+            val attributes = (node as? JsonObject)?.get("attributes") as? JsonObject ?: continue
+            val names = buildList {
+                (attributes["title"] as? JsonObject)?.values?.forEach { (it as? JsonPrimitive)?.text()?.let(::add) }
+                (attributes["altTitles"] as? JsonArray)?.forEach { alt ->
+                    (alt as? JsonObject)?.values?.forEach { (it as? JsonPrimitive)?.text()?.let(::add) }
+                }
+            }
+            if (names.none { sameWork(it, title) }) continue
+            val links = attributes["links"] as? JsonObject
+            val anilistId = (links?.get("al") as? JsonPrimitive)?.text()?.toIntOrNull()
+            val muId = (links?.get("mu") as? JsonPrimitive)?.text()
+            anilistId?.let { id -> anilistById(context, id)?.let { return it } }
+            muId?.let { id -> mangaUpdatesById(context, id)?.let { return it } }
+        }
+        return null
+    }
+
+    private suspend fun anilistById(context: Context, id: Int): ToriiScore? {
+        val graph = context.appGraph
+        val body = buildJsonObject {
+            put("query", "query (${'$'}id: Int) { Media(id: ${'$'}id) { averageScore } }")
+            putJsonObject("variables") { put("id", id) }
+        }.toString().toRequestBody(JSON_TYPE)
+        val response = runCatching {
+            graph.networkHelper.client.newCall(POST("https://graphql.anilist.co", body = body)).awaitSuccess()
+        }.getOrNull() ?: return null
+        val score = ((graph.json.parseToJsonElement(response.body.string()).jsonObject["data"] as? JsonObject)
+            ?.get("Media") as? JsonObject)?.get("averageScore") as? JsonPrimitive
+        return score?.text()?.toDoubleOrNull()?.let { ToriiScore(it / 10.0, "AniList") }
+    }
+
+    /** MangaDex gives MangaUpdates' old id, in base 36; the API takes it as a number. */
+    private suspend fun mangaUpdatesById(context: Context, id: String): ToriiScore? {
+        val graph = context.appGraph
+        val numeric = id.toLongOrNull(36) ?: return null
+        val response = runCatching {
+            graph.networkHelper.client.newCall(GET("https://api.mangaupdates.com/v1/series/$numeric")).awaitSuccess()
+        }.getOrNull() ?: return null
+        val score = graph.json.parseToJsonElement(response.body.string()).jsonObject["bayesian_rating"] as? JsonPrimitive
+        return score?.text()?.toDoubleOrNull()?.takeIf { it > 0 }?.let { ToriiScore(it, "MangaUpdates") }
     }
 
     private suspend fun anilist(context: Context, title: String): ToriiScore? {
@@ -178,6 +242,16 @@ object ToriiRating {
     private fun JsonPrimitive.text(): String? = if (this is JsonNull) null else content.takeIf { it.isNotBlank() }
 }
 
+/** The score of [manga], looked up once it shows. */
+@Composable
+fun rememberToriiScore(manga: Manga): ToriiScore? {
+    val context = LocalContext.current
+    val rating by produceState(ToriiRating.cached(context, manga.title), manga.title) {
+        value = ToriiRating.get(context, manga) ?: value
+    }
+    return rating
+}
+
 /** "★ 8,4 · AniList" on the manga screen, once found. */
 @Composable
 fun ToriiRatingRow(manga: Manga, modifier: Modifier = Modifier) {
@@ -199,4 +273,15 @@ fun ToriiRatingRow(manga: Manga, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/** "★ 7,8" over a cover on the shelf. */
+@Composable
+fun ToriiRatingBadge(manga: Manga) {
+    val score = rememberToriiScore(manga) ?: return
+    tachiyomi.presentation.core.components.Badge(
+        text = "★ ${score.text}",
+        color = MaterialTheme.colorScheme.background.copy(alpha = 0.85f),
+        textColor = MaterialTheme.colorScheme.onBackground,
+    )
 }
