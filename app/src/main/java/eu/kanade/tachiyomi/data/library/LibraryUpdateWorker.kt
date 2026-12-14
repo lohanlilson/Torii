@@ -319,6 +319,28 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                 .awaitAll()
         }
 
+        // Torii: titles whose joined source is ahead move to it, and its new chapters download
+        try {
+            val switches = ToriiAheadSwitcher.run(context, mangaToUpdate.map { it.manga })
+            switches.forEach { switch ->
+                if (switch.toDownload.isNotEmpty()) {
+                    downloadChapters(switch.manga, switch.toDownload)
+                    hasDownloads.store(true)
+                }
+                if (switch.newChapters.isNotEmpty()) {
+                    synchronized(libraryPreferences.newUpdatesCount) {
+                        libraryPreferences.newUpdatesCount.getAndSet { it + switch.newChapters.size }
+                    }
+                    newUpdates.removeAll { it.first.title == switch.manga.title }
+                    newUpdates.add(switch.manga to switch.newChapters.toTypedArray())
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Torii: switching to joined sources failed" }
+        }
+
         notifier.cancelProgressNotification()
 
         if (newUpdates.isNotEmpty()) {

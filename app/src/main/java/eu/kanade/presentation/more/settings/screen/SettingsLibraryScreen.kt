@@ -84,6 +84,12 @@ object SettingsLibraryScreen : SearchableSettings {
                         true
                     },
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = sourcePreferences.autoSwitchAhead,
+                    title = "Trocar para a fonte mais avançada",
+                    subtitle = "Ao atualizar a biblioteca, se uma fonte junta tiver capítulo novo, a obra passa " +
+                        "para ela e os capítulos novos já baixam",
+                ),
             ),
         )
     }

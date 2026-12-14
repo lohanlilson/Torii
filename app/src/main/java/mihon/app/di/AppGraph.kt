@@ -124,6 +124,7 @@ interface AppGraph : ViewModelGraph {
     val getChaptersByMangaId: tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
     val networkToLocalManga: tachiyomi.domain.manga.interactor.NetworkToLocalManga
     val getAlternativeTitles: mihon.domain.manga.interactor.GetAlternativeTitles
+    val migrateMangaUseCase: mihon.domain.migration.usecases.MigrateMangaUseCase
     val getCategories: GetCategories
     val resetViewerFlags: ResetViewerFlags
     val resetCategoryFlags: ResetCategoryFlags

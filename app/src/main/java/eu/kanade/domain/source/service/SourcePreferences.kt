@@ -26,6 +26,9 @@ class SourcePreferences(
     /** Torii: every title on the shelf is joined, by itself, with the (up to) 3 sources furthest ahead. */
     val autoJoinSources: Preference<Boolean> = preferenceStore.getBoolean("torii_auto_join_sources", false)
 
+    /** Torii: when a joined source is ahead, the title moves to it on the library update and the new chapters download. */
+    val autoSwitchAhead: Preference<Boolean> = preferenceStore.getBoolean("torii_auto_switch_ahead", true)
+
     val sourceDisplayMode: Preference<LibraryDisplayMode> = preferenceStore.getObjectFromString(
         "pref_display_mode_catalogue",
         LibraryDisplayMode.default,
