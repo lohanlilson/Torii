@@ -37,8 +37,8 @@ android {
     defaultConfig {
         applicationId = "com.lohanlilson.lectio"
 
-        versionCode = 80
-        versionName = "3.12.3"
+        versionCode = 81
+        versionName = "3.12.4"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")

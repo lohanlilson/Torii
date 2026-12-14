@@ -52,7 +52,7 @@ data class ToriiScore(val score: Double, val site: String) {
  */
 object ToriiRating {
 
-    private const val PREFS = "torii_ratings_v4"
+    private const val PREFS = "torii_ratings_v5"
     private val KEEP_FOR = TimeUnit.DAYS.toMillis(7)
     private val KEEP_MISS_FOR = TimeUnit.DAYS.toMillis(2)
     private val levenshtein = NormalizedLevenshtein()
@@ -116,7 +116,8 @@ object ToriiRating {
 
         val found = semaphore.withPermit {
             // MangaDex knows the names in Portuguese and links to AniList and MangaUpdates
-            safe { viaMangaDex(context, manga.title) } ?: safe { viaAuthors(context, manga) } ?: run {
+            safe { viaMangaDex(context, manga.title) } ?: safe { viaAuthors(context, manga) } ?:
+                safe { viaTranslation(context, manga.title) } ?: run {
                 val titles = buildList {
                     add(manga.title)
                     // The same title in the joined sources, often under another name
@@ -224,6 +225,46 @@ object ToriiRating {
         return mangaUpdatesById(context, best.first)
     }
 
+    /**
+     * Many Portuguese names are a plain translation of the English one ("Despertar em Tempo Integral" is
+     * "Full-Time Awakening"): the title is put in English and looked up on MangaUpdates, keeping only a result whose
+     * words are the same.
+     */
+    private suspend fun viaTranslation(context: Context, title: String): ToriiScore? {
+        val graph = context.appGraph
+        val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=" +
+            java.net.URLEncoder.encode(title, "UTF-8")
+        val response = graph.networkHelper.client.newCall(GET(url)).awaitSuccess()
+        val english = ((graph.json.parseToJsonElement(response.body.string()) as? JsonArray)
+            ?.firstOrNull() as? JsonArray)
+            ?.mapNotNull { ((it as? JsonArray)?.firstOrNull() as? JsonPrimitive)?.text() }
+            ?.joinToString("")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && normalize(it) != normalize(title) }
+            ?: return null
+
+        val body = buildJsonObject { put("search", english) }.toString().toRequestBody(JSON_TYPE)
+        val found = graph.networkHelper.client
+            .newCall(POST("https://api.mangaupdates.com/v1/series/search", body = body))
+            .awaitSuccess()
+        val results = graph.json.parseToJsonElement(found.body.string()).jsonObject["results"] as? JsonArray
+            ?: return null
+        for (node in results.take(8)) {
+            val item = node as? JsonObject ?: continue
+            val record = item["record"] as? JsonObject ?: continue
+            val names = listOfNotNull(
+                (item["hit_title"] as? JsonPrimitive)?.text(),
+                (record["title"] as? JsonPrimitive)?.text(),
+            )
+            if (names.any { it.contains("(Novel)", ignoreCase = true) }) continue
+            val score = (record["bayesian_rating"] as? JsonPrimitive)?.text()?.toDoubleOrNull() ?: continue
+            if (score <= 0.0) continue
+            val same = names.any { sameWork(it, english) || (likeness(english, it) >= 0.75 && likeness(it, english) >= 0.6) }
+            if (same) return ToriiScore(score, "MangaUpdates")
+        }
+        return null
+    }
+
     private fun squash(name: String) = normalize(name).replace(" ", "")
 
     /** MangaUpdates' works of [author], without novels, by id. Null when the author isn't found. */
@@ -257,7 +298,10 @@ object ToriiRating {
 
     /** Share of the title's words that have a look-alike in [other], e.g. "regressao" and "regression". */
     private fun likeness(title: String, other: String): Double {
-        val stop = setOf("de", "da", "do", "das", "dos", "a", "o", "as", "os", "e", "um", "uma", "the", "of", "to", "and", "se")
+        val stop = setOf(
+            "de", "da", "do", "das", "dos", "a", "o", "as", "os", "e", "um", "uma", "se",
+            "the", "of", "to", "and", "an", "in", "as", "for", "with", "into",
+        )
         val mine = normalize(title).split(' ').filter { it.length >= 3 && it !in stop }
         val theirs = normalize(other).split(' ').filter { it.length >= 3 && it !in stop }
         if (mine.isEmpty() || theirs.isEmpty()) return 0.0
