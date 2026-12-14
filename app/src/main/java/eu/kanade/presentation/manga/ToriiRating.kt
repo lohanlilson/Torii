@@ -15,7 +15,9 @@ import androidx.compose.ui.text.font.FontWeight
 import com.aallam.similarity.NormalizedLevenshtein
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.POST
+import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.network.awaitSuccess
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
@@ -50,7 +52,7 @@ data class ToriiScore(val score: Double, val site: String) {
  */
 object ToriiRating {
 
-    private const val PREFS = "torii_ratings_v2"
+    private const val PREFS = "torii_ratings_v3"
     private val KEEP_FOR = TimeUnit.DAYS.toMillis(7)
     private val KEEP_MISS_FOR = TimeUnit.DAYS.toMillis(2)
     private val levenshtein = NormalizedLevenshtein()
@@ -102,32 +104,68 @@ object ToriiRating {
         }
 
         val graph = context.appGraph
-        val found = try {
-            semaphore.withPermit {
-                // MangaDex knows the names in Portuguese and links to AniList and MangaUpdates
-                viaMangaDex(context, manga.title) ?: run {
-                    val titles = buildList {
-                        add(manga.title)
-                        addAll(
-                            runCatching { graph.getAlternativeTitles.await(manga.title, manga) }
-                                .getOrDefault(emptyList()),
-                        )
-                        // "Título: subtítulo" is often known by the first part only
-                        manga.title.substringBefore(':').trim().takeIf { it.length >= 8 && it != manga.title }?.let(::add)
-                    }.distinctBy { normalize(it) }.take(5)
-                    titles.firstNotNullOfOrNull { anilist(context, it) }
-                        ?: titles.firstNotNullOfOrNull { mangaUpdates(context, it) }
-                }
-            }
+        var incomplete = false
+        suspend fun <T> safe(block: suspend () -> T?): T? = try {
+            block()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            return@withContext cached(context, manga.title)
+        } catch (e: Exception) {
+            incomplete = true
+            null
         }
-        prefs(context).edit()
-            .putString(key, "${found?.score ?: "x"}|${found?.site.orEmpty()}|${System.currentTimeMillis()}")
-            .apply()
-        found
+
+        val found = semaphore.withPermit {
+            // MangaDex knows the names in Portuguese and links to AniList and MangaUpdates
+            safe { viaMangaDex(context, manga.title) } ?: run {
+                val titles = buildList {
+                    add(manga.title)
+                    // The same title in the joined sources, often under another name
+                    ToriiLinks.get(context, manga.id).forEach { id -> safe { graph.getMangaById.await(id) }?.let { add(it.title) } }
+                    safe { graph.getAlternativeTitles.await(manga.title, manga) }?.let(::addAll)
+                    // "Título: subtítulo" is often known by the first part only
+                    manga.title.substringBefore(':').trim().takeIf { it.length >= 8 && it != manga.title }?.let(::add)
+                }.distinctBy { normalize(it) }.take(6)
+                titles.firstNotNullOfOrNull { title -> safe { mangaUpdates(context, title) } }
+                    ?: titles.take(3).firstNotNullOfOrNull { title -> safe { anilist(context, title) } }
+            }
+        }
+        // A lookup cut short (no internet, a site busy) is tried again next time instead of kept as "not found"
+        if (found != null || !incomplete) {
+            prefs(context).edit()
+                .putString(key, "${found?.score ?: "x"}|${found?.site.orEmpty()}|${System.currentTimeMillis()}")
+                .apply()
+        }
+        found ?: cached(context, manga.title)
+    }
+
+    /** AniList answers about 30 requests a minute; past that it refuses for a while. */
+    private val aniListLock = kotlinx.coroutines.sync.Mutex()
+    private var aniListLast = 0L
+    private var aniListPausedUntil = 0L
+
+    private suspend fun aniListTurn() {
+        aniListLock.withLock {
+            val now = System.currentTimeMillis()
+            if (now < aniListPausedUntil) throw IllegalStateException("AniList busy")
+            val wait = aniListLast + 2_200L - now
+            if (wait > 0) kotlinx.coroutines.delay(wait)
+            aniListLast = System.currentTimeMillis()
+        }
+    }
+
+    private suspend fun aniListCall(context: Context, body: okhttp3.RequestBody): String {
+        aniListTurn()
+        val response = context.appGraph.networkHelper.client
+            .newCall(POST("https://graphql.anilist.co", body = body))
+            .await()
+        response.use {
+            if (it.code == 429) {
+                aniListPausedUntil = System.currentTimeMillis() + 60_000L
+                throw IllegalStateException("AniList busy")
+            }
+            if (!it.isSuccessful) throw IllegalStateException("AniList ${it.code}")
+            return it.body.string()
+        }
     }
 
     private val semaphore = Semaphore(2)
@@ -151,7 +189,7 @@ object ToriiRating {
             val links = attributes["links"] as? JsonObject
             val anilistId = (links?.get("al") as? JsonPrimitive)?.text()?.toIntOrNull()
             val muId = (links?.get("mu") as? JsonPrimitive)?.text()
-            anilistId?.let { id -> anilistById(context, id)?.let { return it } }
+            anilistId?.let { id -> runCatching { anilistById(context, id) }.getOrNull()?.let { return it } }
             muId?.let { id -> mangaUpdatesById(context, id)?.let { return it } }
         }
         return null
@@ -163,10 +201,8 @@ object ToriiRating {
             put("query", "query (${'$'}id: Int) { Media(id: ${'$'}id) { averageScore } }")
             putJsonObject("variables") { put("id", id) }
         }.toString().toRequestBody(JSON_TYPE)
-        val response = runCatching {
-            graph.networkHelper.client.newCall(POST("https://graphql.anilist.co", body = body)).awaitSuccess()
-        }.getOrNull() ?: return null
-        val score = ((graph.json.parseToJsonElement(response.body.string()).jsonObject["data"] as? JsonObject)
+        val text = aniListCall(context, body)
+        val score = ((graph.json.parseToJsonElement(text).jsonObject["data"] as? JsonObject)
             ?.get("Media") as? JsonObject)?.get("averageScore") as? JsonPrimitive
         return score?.text()?.toDoubleOrNull()?.let { ToriiScore(it / 10.0, "AniList") }
     }
@@ -199,8 +235,7 @@ object ToriiRating {
             )
             putJsonObject("variables") { put("search", title) }
         }.toString().toRequestBody(JSON_TYPE)
-        val response = graph.networkHelper.client.newCall(POST("https://graphql.anilist.co", body = body)).awaitSuccess()
-        val media = graph.json.parseToJsonElement(response.body.string()).jsonObject["data"]?.jsonObject
+        val media = graph.json.parseToJsonElement(aniListCall(context, body)).jsonObject["data"]?.jsonObject
             ?.get("Page")?.jsonObject?.get("media") as? JsonArray ?: return null
         for (node in media) {
             val item = node as? JsonObject ?: continue
