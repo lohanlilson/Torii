@@ -183,7 +183,12 @@ class ToriiAutoJoinWorker(context: Context, params: WorkerParameters) : Coroutin
                 .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
                 .addTag(TAG_NOW)
                 .build()
-            context.workManager.enqueueUniqueWork(TAG_NOW, ExistingWorkPolicy.KEEP, request)
+            context.workManager.enqueueUniqueWork(TAG_NOW, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        }
+
+        /** Lets [mangaId] be searched again on the next pass, e.g. after it moved to another source. */
+        fun forget(context: Context, mangaId: Long) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(mangaId.toString()).apply()
         }
 
         fun cancel(context: Context) {

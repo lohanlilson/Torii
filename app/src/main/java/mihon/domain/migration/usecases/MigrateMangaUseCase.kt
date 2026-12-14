@@ -1,6 +1,9 @@
 package mihon.domain.migration.usecases
 
+import android.content.Context
 import dev.zacsweers.metro.Inject
+import eu.kanade.presentation.manga.ToriiLinks
+import eu.kanade.tachiyomi.data.library.ToriiAutoJoinWorker
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.manga.model.hasCustomCover
 import eu.kanade.domain.source.service.SourcePreferences
@@ -28,6 +31,7 @@ import kotlin.time.Clock
 
 @Inject
 class MigrateMangaUseCase(
+    private val context: Context,
     @AppCoroutineScope private val scope: CoroutineScope,
     private val sourcePreferences: SourcePreferences,
     private val trackerManager: TrackerManager,
@@ -129,10 +133,31 @@ class MigrateMangaUseCase(
             }
 
             updateManga.awaitAll(listOfNotNull(currentMangaUpdate, targetMangaUpdate))
+            carryJoinedSources(current, target, replace)
         } catch (e: Throwable) {
             if (e is CancellationException) {
                 throw e
             }
+        }
+    }
+
+    /**
+     * Torii: the sources joined to the old entry move to the new one. The old source stays joined too, so nothing
+     * it had is lost; the new one is no longer joined to itself. With nothing to carry and "Juntar fontes sozinho"
+     * on, the new entry is joined right away.
+     */
+    private fun carryJoinedSources(current: Manga, target: Manga, replace: Boolean) {
+        val old = ToriiLinks.get(context, current.id)
+        val links = (ToriiLinks.get(context, target.id) + old + current.id)
+            .distinct()
+            .filter { it != target.id }
+        if (old.isNotEmpty()) {
+            ToriiLinks.set(context, target.id, links)
+        }
+        if (replace) ToriiLinks.clear(context, current.id)
+        if (old.isEmpty() && sourcePreferences.autoJoinSources.get()) {
+            ToriiAutoJoinWorker.forget(context, target.id)
+            ToriiAutoJoinWorker.runNow(context)
         }
     }
 }
