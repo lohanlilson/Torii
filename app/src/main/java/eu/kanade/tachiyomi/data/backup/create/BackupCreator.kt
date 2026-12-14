@@ -55,6 +55,7 @@ class BackupCreator(
     private val extensionStoresBackupCreator: ExtensionStoresBackupCreator,
     private val sourcesBackupCreator: SourcesBackupCreator,
     private val backupFileValidator: BackupFileValidator,
+    private val toriiExtras: eu.kanade.tachiyomi.data.backup.ToriiBackupExtras,
 ) {
     @AssistedFactory
     fun interface Factory {
@@ -86,7 +87,11 @@ class BackupCreator(
             }
 
             val nonFavoriteManga = if (options.readEntries) mangaRepository.getReadMangaNotInLibrary() else emptyList()
-            val backupManga = backupMangas(getFavorites.await() + nonFavoriteManga, options)
+            val favorites = getFavorites.await()
+            val backupManga = backupMangas(favorites + nonFavoriteManga, options)
+            // Torii: joined sources and picked covers
+            val toriiJoins = if (options.libraryEntries) toriiExtras.joins(favorites) else emptyList()
+            val toriiCovers = if (options.libraryEntries) toriiExtras.covers(favorites) else emptyList()
 
             file.openOutputStream()
                 .also {
@@ -100,11 +105,14 @@ class BackupCreator(
                         writer.writeEntry(manga)
                         sourceIds += manga.source
                     }
+                    sourceIds += toriiExtras.joinedSourceIds(toriiJoins)
                     writer.writeMetadata(
                         Backup(
                             backupManga = emptyList(),
                             backupCategories = backupCategories(options),
                             backupSources = backupSources(sourceIds),
+                            toriiJoins = toriiJoins,
+                            toriiCovers = toriiCovers,
                             backupPreferences = backupAppPreferences(options),
                             backupExtensionStores = backupExtensionStores(options),
                             backupSourcePreferences = backupSourcePreferences(options),

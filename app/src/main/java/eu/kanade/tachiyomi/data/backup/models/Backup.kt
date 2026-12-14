@@ -12,4 +12,7 @@ data class Backup(
     @ProtoNumber(104) var backupPreferences: List<BackupPreference> = emptyList(),
     @ProtoNumber(105) var backupSourcePreferences: List<BackupSourcePreferences> = emptyList(),
     @ProtoNumber(106) var backupExtensionStores: List<BackupExtensionStore> = emptyList(),
+    // Torii
+    @ProtoNumber(900) var toriiJoins: List<BackupToriiJoin> = emptyList(),
+    @ProtoNumber(901) var toriiCovers: List<BackupToriiCover> = emptyList(),
 )

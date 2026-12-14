@@ -24,6 +24,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.chunked
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
@@ -53,6 +54,7 @@ class BackupRestorer(
     private val backupDecoder: BackupDecoder,
     private val sourceManager: SourceManager,
     private val stubSourceRepository: StubSourceRepository,
+    private val toriiExtras: eu.kanade.tachiyomi.data.backup.ToriiBackupExtras,
 ) {
 
     @AssistedFactory
@@ -148,6 +150,20 @@ class BackupRestorer(
             }
 
             // TODO: optionally trigger online library + tracker update
+        }
+
+        // Torii: joined sources, picked covers, then the extensions of every source in the backup
+        if (options.libraryEntries) {
+            try {
+                toriiExtras.restoreJoins(backup.toriiJoins)
+                toriiExtras.restoreCovers(backup.toriiCovers)
+                notifier.showRestoreProgress("Instalando extensões", restoreProgress.load(), restoreAmount, isSync)
+                toriiExtras.installExtensions(backup.backupSources.map { it.sourceId }.toSet())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "Torii extras restore failed" }
+            }
         }
     }
 
