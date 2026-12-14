@@ -122,6 +122,8 @@ interface AppGraph : ViewModelGraph {
     val setReadStatus: eu.kanade.domain.chapter.interactor.SetReadStatus
     val updateMangaFromRemote: mihon.domain.source.interactor.UpdateMangaFromRemote
     val getChaptersByMangaId: tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
+    val networkToLocalManga: tachiyomi.domain.manga.interactor.NetworkToLocalManga
+    val getAlternativeTitles: mihon.domain.manga.interactor.GetAlternativeTitles
     val getCategories: GetCategories
     val resetViewerFlags: ResetViewerFlags
     val resetCategoryFlags: ResetCategoryFlags

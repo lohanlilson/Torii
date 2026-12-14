@@ -23,6 +23,9 @@ class SourcePreferences(
     /** Torii: extensions installed inside the app are updated by themselves when it opens. */
     val autoUpdateExtensions: Preference<Boolean> = preferenceStore.getBoolean("torii_auto_update_extensions", true)
 
+    /** Torii: every title on the shelf is joined, by itself, with the (up to) 3 sources furthest ahead. */
+    val autoJoinSources: Preference<Boolean> = preferenceStore.getBoolean("torii_auto_join_sources", false)
+
     val sourceDisplayMode: Preference<LibraryDisplayMode> = preferenceStore.getObjectFromString(
         "pref_display_mode_catalogue",
         LibraryDisplayMode.default,

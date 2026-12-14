@@ -19,6 +19,7 @@ import eu.kanade.presentation.category.visualName
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.widget.TriStateListDialog
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
+import eu.kanade.tachiyomi.data.library.ToriiAutoJoinWorker
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
@@ -55,6 +56,35 @@ object SettingsLibraryScreen : SearchableSettings {
             getCategoriesGroup(LocalNavigator.currentOrThrow, allCategories, libraryPreferences),
             getGlobalUpdateGroup(allCategories, libraryPreferences),
             getBehaviorGroup(libraryPreferences),
+            getJoinSourcesGroup(),
+        )
+    }
+
+    /** Torii: joins every title on the shelf with the sources furthest ahead, without asking for each one. */
+    @Composable
+    private fun getJoinSourcesGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val sourcePreferences = remember { context.appGraph.sourcePreferences }
+        return Preference.PreferenceGroup(
+            title = "Juntar fontes",
+            preferenceItems = listOf(
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = sourcePreferences.autoJoinSources,
+                    title = "Juntar fontes sozinho",
+                    subtitle = "Procura cada obra da biblioteca em todas as fontes e junta com as 3 mais " +
+                        "atualizadas (ou quantas tiver). Obras já juntadas por você ficam como estão",
+                    onValueChanged = { enabled ->
+                        if (enabled) {
+                            sourcePreferences.autoJoinSources.set(true)
+                            ToriiAutoJoinWorker.setupTask(context)
+                            ToriiAutoJoinWorker.runNow(context)
+                        } else {
+                            ToriiAutoJoinWorker.cancel(context)
+                        }
+                        true
+                    },
+                ),
+            ),
         )
     }
 

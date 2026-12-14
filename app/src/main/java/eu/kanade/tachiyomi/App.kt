@@ -146,6 +146,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         setupNotificationChannels()
         // Torii: daily look for further-ahead sources and cleanup of read downloads
         eu.kanade.tachiyomi.data.library.ToriiDailyWorker.setupTask(this)
+        eu.kanade.tachiyomi.data.library.ToriiAutoJoinWorker.setupTask(this)
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
