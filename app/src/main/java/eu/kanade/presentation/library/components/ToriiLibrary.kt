@@ -84,11 +84,6 @@ internal fun ToriiLibraryHeader(
     val colors = MaterialTheme.colorScheme
     val newChapters = allItems.sumOf { it.unreadCount }
     val titlesWithNew = allItems.count { it.unreadCount > 0 }
-    val resume = remember(allItems) {
-        allItems
-            .filter { it.libraryManga.lastRead != null && it.unreadCount > 0 }
-            .maxByOrNull { it.libraryManga.lastRead!! }
-    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(horizontal = 20.dp),
@@ -130,9 +125,7 @@ internal fun ToriiLibraryHeader(
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp),
             )
         }
-        if (resume != null) {
-            ContinueCard(resume, onOpen = { onOpenManga(resume.id) }, onResume = { onResume(resume.libraryManga) })
-        }
+        // Torii: no "Continuar lendo" card; the red torii button below opens the last chapter read
         Box(
             modifier = Modifier
                 .padding(start = 20.dp, end = 20.dp, top = 14.dp)
@@ -140,82 +133,6 @@ internal fun ToriiLibraryHeader(
                 .height(2.dp)
                 .background(colors.onBackground),
         )
-    }
-}
-
-@Composable
-private fun ContinueCard(item: LibraryItem, onOpen: () -> Unit, onResume: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val manga = item.libraryManga
-    val total = manga.totalChapters.coerceAtLeast(1)
-    Row(
-        modifier = Modifier
-            .padding(start = 20.dp, end = 20.dp, top = 14.dp)
-            .fillMaxWidth()
-            .background(colors.surfaceContainerLowest)
-            .border(1.dp, colors.outlineVariant)
-            .combinedClickable(onClick = onOpen)
-            .padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .shadow(4.dp)
-                .background(colors.background)
-                .padding(4.dp),
-        ) {
-            MangaCover.Book(data = manga.cover(), modifier = Modifier.width(60.dp))
-        }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                "CONTINUAR LENDO",
-                fontSize = 10.sp,
-                letterSpacing = 2.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.primary,
-            )
-            Text(
-                manga.manga.title,
-                fontFamily = ToriiDisplayFont,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 17.sp,
-                lineHeight = 20.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                color = colors.onBackground,
-            )
-            Text(
-                "${manga.readCount} de ${manga.totalChapters} lidos · ${item.unreadCount} " +
-                    if (item.unreadCount == 1L) "novo" else "novos",
-                fontSize = 12.sp,
-                color = colors.onSurfaceVariant,
-            )
-            Box(
-                modifier = Modifier
-                    .padding(top = 6.dp)
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .background(colors.outlineVariant),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(manga.readCount.toFloat() / total)
-                        .fillMaxHeight()
-                        .background(colors.primary),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(colors.onBackground)
-                .combinedClickable(role = Role.Button, onClickLabel = "Continuar a leitura", onClick = onResume),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(ToriiIcons.Play, contentDescription = "Continuar a leitura", tint = colors.background, modifier = Modifier.size(16.dp))
-        }
     }
 }
 
