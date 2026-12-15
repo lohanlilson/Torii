@@ -50,6 +50,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.sync.ToriiDriveSync
 import eu.kanade.tachiyomi.data.sync.ToriiProfile
 import eu.kanade.tachiyomi.data.sync.ToriiSyncWorker
@@ -248,12 +249,26 @@ private fun AvatarChoice(selected: Boolean, onClick: () -> Unit, content: @Compo
 
 @Composable
 private fun Glyph(avatar: ToriiProfile.Avatar, size: Dp) {
-    Box(
-        modifier = Modifier.size(size).clip(CircleShape).background(Color(avatar.color)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(avatar.glyph, color = Color.White, fontSize = (size.value * 0.46f).sp, fontWeight = FontWeight.Bold)
+    val res = when (avatar.id) {
+        "cat" -> R.drawable.torii_avatar_cat
+        "dragon" -> R.drawable.torii_avatar_dragon
+        "sakura" -> R.drawable.torii_avatar_sakura
+        "moon" -> R.drawable.torii_avatar_moon
+        "star" -> R.drawable.torii_avatar_star
+        "fire" -> R.drawable.torii_avatar_fire
+        "wave" -> R.drawable.torii_avatar_wave
+        "mountain" -> R.drawable.torii_avatar_mountain
+        "snow" -> R.drawable.torii_avatar_snow
+        "bird" -> R.drawable.torii_avatar_bird
+        "sword" -> R.drawable.torii_avatar_sword
+        else -> R.drawable.torii_avatar_fox
     }
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(res),
+        contentDescription = avatar.label,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.size(size).clip(CircleShape),
+    )
 }
 
 /** The profile's picture: the Google photo when chosen, otherwise the built-in avatar. */

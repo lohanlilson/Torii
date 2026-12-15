@@ -12,22 +12,22 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object ToriiProfile {
 
-    data class Avatar(val id: String, val glyph: String, val color: Long)
+    data class Avatar(val id: String, val label: String)
 
-    /** Built-in avatars: a kanji on a colour, the same on the phone and on Windows. */
+    /** Built-in avatars: illustrations of Japanese culture, the same on the phone and on Windows. */
     val AVATARS = listOf(
-        Avatar("fox", "狐", 0xFFD9653B),
-        Avatar("cat", "猫", 0xFF8E6BBF),
-        Avatar("dragon", "龍", 0xFF2E8B57),
-        Avatar("sakura", "桜", 0xFFE58FA6),
-        Avatar("moon", "月", 0xFF3D5A80),
-        Avatar("star", "星", 0xFFC9A227),
-        Avatar("fire", "炎", 0xFFC0392B),
-        Avatar("wave", "波", 0xFF1F7A8C),
-        Avatar("mountain", "山", 0xFF5D6D4E),
-        Avatar("snow", "雪", 0xFF7FA7C9),
-        Avatar("bird", "鳥", 0xFFB5651D),
-        Avatar("sword", "剣", 0xFF4A4A58),
+        Avatar("fox", "Máscara de kitsune"),
+        Avatar("cat", "Maneki-neko"),
+        Avatar("dragon", "Máscara de oni"),
+        Avatar("sakura", "Sakura"),
+        Avatar("moon", "Torii sob a lua"),
+        Avatar("star", "Lanterna de papel"),
+        Avatar("fire", "Daruma"),
+        Avatar("wave", "Koi"),
+        Avatar("mountain", "Monte Fuji"),
+        Avatar("snow", "Onigiri"),
+        Avatar("bird", "Tsuru de origami"),
+        Avatar("sword", "Katana"),
     )
 
     /** The avatar id that shows the Google account's photo. */

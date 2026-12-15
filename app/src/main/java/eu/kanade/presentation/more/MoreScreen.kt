@@ -239,8 +239,10 @@ private fun YouHeader(
                     color = androidx.compose.ui.graphics.Color(0xFFF6F1E7),
                     fontFamily = tachiyomi.presentation.core.theme.ToriiDisplayFont,
                     fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-                    fontSize = 26.sp,
-                    maxLines = 1,
+                    fontSize = 22.sp,
+                    lineHeight = 26.sp,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 Text(
                     text = if (profile.online) {

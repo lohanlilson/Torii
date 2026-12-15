@@ -1,5 +1,9 @@
 # Novidades do Torii
 
+## 3.16.1
+- Novos avatares ilustrados da cultura japonesa: máscara de kitsune, maneki-neko, máscara de oni, sakura, torii sob a lua, lanterna, daruma, koi, monte Fuji, onigiri, tsuru e katana
+- O nome do perfil não fica mais cortado
+
 ## 3.16.0
 - Perfil na aba Você: nome e avatar. Offline fica só no celular; com a conta Google, o perfil é o mesmo no computador (dá para usar a foto do Google)
 - A conta Google saiu de Dados e armazenamento e agora fica no perfil
