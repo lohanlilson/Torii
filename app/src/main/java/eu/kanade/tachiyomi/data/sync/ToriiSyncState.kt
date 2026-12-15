@@ -23,6 +23,8 @@ data class SyncManga(
     val url: String,
     val title: String = "",
     val thumbnail: String? = null,
+    /** Name of the source, so a device without its extension can install it. */
+    val sourceName: String = "",
     val inLibrary: Boolean = false,
     val libraryAt: Long = 0,
     val categories: List<String> = emptyList(),
@@ -72,6 +74,7 @@ object SyncMerge {
                 continue
             }
             manga[key] = old.copy(
+                sourceName = m.sourceName.ifBlank { old.sourceName },
                 title = m.title.ifBlank { old.title },
                 thumbnail = m.thumbnail ?: old.thumbnail,
                 inLibrary = m.inLibrary,
@@ -108,6 +111,7 @@ object SyncMerge {
                     have.copy(
                         title = have.title.ifBlank { m.title },
                         thumbnail = have.thumbnail ?: m.thumbnail,
+                        sourceName = have.sourceName.ifBlank { m.sourceName },
                         inLibrary = lib.inLibrary,
                         libraryAt = lib.libraryAt,
                         categories = cat.categories,

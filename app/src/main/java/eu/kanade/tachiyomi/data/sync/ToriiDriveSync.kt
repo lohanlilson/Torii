@@ -203,6 +203,7 @@ object ToriiDriveSync {
                 url = m.url,
                 title = m.title,
                 thumbnail = m.thumbnailUrl,
+                sourceName = graph.sourceManager.getOrStub(m.source).name,
                 inLibrary = true,
                 categories = graph.getCategories.await(m.id).filter { it.id != 0L }.map { it.name },
             )
