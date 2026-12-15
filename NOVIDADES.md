@@ -1,0 +1,66 @@
+# Novidades do Torii
+
+## 3.15.2
+- O aviso de atualização mostra tudo o que mudou desde a versão instalada no aparelho
+
+## 3.15.1
+- A sincronização leva o nome da fonte, para o computador instalar a extensão que faltar
+
+## 3.15.0
+- A sincronização junta as mudanças item por item: um aparelho não sobrescreve mais o que o outro fez depois
+- Sincroniza ao abrir e ao sair do app, ao sair do leitor e a cada 15 minutos; sem internet, envia assim que conectar
+- Um backup por dia fica no Google por 3 dias, para restaurar se der problema
+
+## 3.14.0
+- Sincronização com o Torii para Windows pelo Google Drive (Configurações › Dados e armazenamento)
+
+## 3.13.0
+- A página de cada mangá ganha as cores da capa (dá para desligar em Configurações › Aparência)
+
+## 3.12.4
+- Nota encontrada também pelo nome traduzido para o inglês
+
+## 3.12.3
+- A troca automática de fonte ignora capítulo com número à frente mas data antiga (capítulo errado do site)
+
+## 3.12.2
+- Notas voltam a usar o MangaDex e procuram também pelos autores da obra
+
+## 3.12.1
+- As notas não travam mais quando o AniList limita os pedidos
+
+## 3.12.0
+- Nota de cada obra também na estante
+- A nota passa a ser procurada pelo MangaDex, que conhece os nomes em português
+
+## 3.11.2
+- A estante não mostra mais o cartão "Continuar lendo" (o botão do torii continua abrindo o último capítulo)
+
+## 3.11.1
+- As abas rolam para o lado e os nomes não ficam mais cortados
+
+## 3.11.0
+- Na atualização da biblioteca, a obra troca sozinha para a fonte junta mais avançada e já baixa os capítulos novos
+
+## 3.10.0
+- O backup agora guarda as fontes juntas e as capas escolhidas, e reinstala as extensões ao restaurar
+
+## 3.9.0
+- Nota dos leitores (AniList/MangaUpdates) na página do mangá
+- Nova aba **Mais avaliados** em Navegar, com filtros de tipo, gênero e ordem
+
+## 3.8.0
+- A pesquisa vai direto em todas as fontes; a opção de fixar fontes saiu
+- Cada resultado da pesquisa mostra o último capítulo daquela fonte ("Cap. 152")
+
+## 3.7.1
+- Ao migrar uma obra, as fontes juntas passam para a nova fonte
+
+## 3.7.0
+- Opção **Juntar fontes sozinho** (Configurações › Biblioteca): cada obra da estante é juntada com as 3 fontes mais atualizadas
+
+## 3.6.0
+- "Juntar com outra fonte" agora procura sozinho o mangá em todas as suas fontes e lista as que acharam, da mais avançada para a menos, mostrando o último capítulo e quantos estão à frente da fonte atual
+- Marque 2, 3 ou quantas quiser para acompanhar e toque em "Juntar"; as já juntadas vêm marcadas, e desmarcar separa
+- "Procurar pelo nome": para as fontes em que o mangá tem outro nome, pesquise pelo nome que você sabe e ele entra na lista, já marcado
+- Os capítulos à frente de todas as fontes juntadas aparecem no Sumário, cada um com o nome da fonte

@@ -43,6 +43,13 @@ jobs:
           mkdir out
           cp app/build/outputs/apk/release/app-universal-release.apk out/Torii.apk
 
+      - name: Notas desta versão (NOVIDADES.md)
+        run: |
+          awk -v v="## ${{ steps.ver.outputs.v }}" '$0==v{on=1;next} /^## /{on=0} on' NOVIDADES.md > out/notas.md
+          if [ ! -s out/notas.md ]; then git log -1 --format=%s > out/notas.md; fi
+          printf '\nBaixe o `Torii.apk` abaixo.\n' >> out/notas.md
+          cat out/notas.md
+
       - name: Publicar release
         uses: softprops/action-gh-release@v2
         with:
@@ -50,4 +57,4 @@ jobs:
           name: Torii ${{ steps.ver.outputs.v }}
           target_commitish: ${{ github.sha }}
           files: out/*.apk
-          body_path: CHANGELOG_TORII.md
+          body_path: out/notas.md

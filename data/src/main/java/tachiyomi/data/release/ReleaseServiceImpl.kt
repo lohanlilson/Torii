@@ -36,14 +36,49 @@ class ReleaseServiceImpl(
 
         val downloadLink = getDownloadLink(release = release, isFoss = arguments.isFoss) ?: return null
 
+        // Torii: everything that changed since the version on this device, not only the newest release
+        val sinceInstalled = runCatching { novidades(arguments, release.version) }.getOrNull()
+
         return Release(
             version = release.version,
-            info = release.info.substringBeforeLast("<!-->").replace(gitHubUsernameMentionRegex) { mention ->
+            info = sinceInstalled ?: release.info.substringBeforeLast("<!-->").replace(gitHubUsernameMentionRegex) { mention ->
                 "[${mention.value}](https://github.com/${mention.value.substring(1)})"
             },
             releaseLink = release.releaseLink,
             downloadLink = downloadLink,
         )
+    }
+
+    private fun versionParts(v: String) = v.removePrefix("v").split('.', '-').map { it.toIntOrNull() ?: 0 }
+
+    private fun newer(a: String, b: String): Boolean {
+        val x = versionParts(a)
+        val y = versionParts(b)
+        for (i in 0 until maxOf(x.size, y.size)) {
+            val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
+            if (d != 0) return d > 0
+        }
+        return false
+    }
+
+    /** The sections of NOVIDADES.md newer than the installed version, up to [latest]. */
+    private suspend fun novidades(arguments: GetApplicationRelease.Arguments, latest: String): String? {
+        val text = withContext(Dispatchers.IO) {
+            networkService.client
+                .newCall(GET("https://raw.githubusercontent.com/${arguments.repository}/main/NOVIDADES.md"))
+                .awaitSuccess()
+                .body.string()
+        }
+        val sections = text.split(Regex("(?m)^## ")).drop(1).mapNotNull { block ->
+            val version = block.lineSequence().first().trim()
+            val body = block.substringAfter('\n').trim()
+            if (newer(version, arguments.versionName) && !newer(version, latest) && body.isNotBlank()) {
+                "**Versão $version**\n\n$body"
+            } else {
+                null
+            }
+        }
+        return sections.takeIf { it.isNotEmpty() }?.joinToString("\n\n")
     }
 
     private fun getDownloadLink(release: GithubRelease, isFoss: Boolean): String? {
