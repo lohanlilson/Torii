@@ -1,5 +1,8 @@
 # Novidades do Torii
 
+## 3.15.3
+- Migrar, juntar fontes e a troca automática não confundem mais o mangá com a novel da mesma história (numeração muito maior não conta como "mais avançada")
+
 ## 3.15.2
 - O aviso de atualização mostra tudo o que mudou desde a versão instalada no aparelho
 

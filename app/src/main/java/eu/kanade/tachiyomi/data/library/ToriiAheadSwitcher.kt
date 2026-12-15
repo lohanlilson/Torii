@@ -50,6 +50,9 @@ object ToriiAheadSwitcher {
             val joined = graph.getMangaById.await(id) ?: continue
             runCatching { graph.updateMangaFromRemote(joined, fetchChapters = true) }
             val latest = plausibleLatest(graph.getChaptersByMangaId.await(id)) ?: continue
+            // Never the novel, nor a numbering far beyond this title
+            if (ChapterProgress.looksLikeNovel(joined.title, current.title)) continue
+            if (currentLatest >= 20 && latest > currentLatest * 1.5 + 30) continue
             if (latest > (best?.second ?: currentLatest)) best = joined to latest
         }
         val (target, targetLatest) = best ?: return null

@@ -125,7 +125,13 @@ class ToriiAutoJoinWorker(context: Context, params: WorkerParameters) : Coroutin
             val local = graph.networkToLocalManga(hit)
             runCatching { graph.updateMangaFromRemote(local, fetchChapters = true) }
             val progress = ChapterProgress.of(graph.getChaptersByMangaId.await(local.id).map { it.chapterNumber })
-            if (progress.chapterCount == 0) null else local to progress
+            val own = ChapterProgress.of(graph.getChaptersByMangaId.await(manga.id).map { it.chapterNumber })
+            when {
+                progress.chapterCount == 0 -> null
+                ChapterProgress.looksLikeNovel(local.title, manga.title) -> null
+                !progress.plausibleNextTo(own.latest) -> null
+                else -> local to progress
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

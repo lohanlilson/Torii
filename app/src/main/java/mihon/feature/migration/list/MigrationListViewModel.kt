@@ -146,12 +146,17 @@ class MigrationListViewModel(
             val result = try {
                 manga.migrationScope.async {
                     if (prioritizeByChapters) {
+                        // Torii: what the current source has, so the novel of the story (numbered its own way) or
+                        // another work far "ahead" is never picked as the most advanced
+                        val reference = getChapterInfo(manga.manga.id).progress.latest
                         val sourceSemaphore = Semaphore(5)
                         sources.map { source ->
                             async innerAsync@{
                                 sourceSemaphore.withPermit {
                                     val result = searchSource(manga.manga, source, deepSearchMode)
                                     if (result == null || result.second.chapterCount == 0) return@innerAsync null
+                                    if (ChapterProgress.looksLikeNovel(result.first.title, manga.manga.title)) return@innerAsync null
+                                    if (!result.second.progress.plausibleNextTo(reference)) return@innerAsync null
                                     result
                                 }
                             }

@@ -154,6 +154,9 @@ class JoinSourceViewModel(
                                 runCatching { updateMangaFromRemote(local, fetchChapters = true) }
                                 val progress = progressOf(local.id)
                                 if (progress.chapterCount > 0) {
+                                    // Torii: not the novel, nor something numbered far beyond this title
+                                    if (ChapterProgress.looksLikeNovel(local.title, manga.title)) return@withPermit
+                                    if (!progress.plausibleNextTo(own.latest)) return@withPermit
                                     add(Candidate(local, source.name, progress.latest, progress.chapterCount))
                                 }
                             }

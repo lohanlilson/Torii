@@ -20,7 +20,24 @@ data class ChapterProgress(
 
     override fun compareTo(other: ChapterProgress): Int = COMPARATOR.compare(this, other)
 
+    /**
+     * Whether this can be the same work as one that is at [reference]: far more chapters (e.g. 564 against 259)
+     * usually means another format of the story, like the novel, numbered its own way.
+     */
+    fun plausibleNextTo(reference: Double?): Boolean {
+        val mine = latest ?: return true
+        val ref = reference ?: return true
+        if (ref < 20) return true
+        return mine <= ref * 1.5 + 30
+    }
+
     companion object {
+
+        /** A title that is the novel (or light novel) of a story, not the comic. */
+        fun looksLikeNovel(title: String, original: String): Boolean {
+            val novel = Regex("""(?i)\b(light\s*)?novel\b|\bLN\b|\(web\s*novel\)|romance\s+web""")
+            return novel.containsMatchIn(title) && !novel.containsMatchIn(original)
+        }
 
         private val COMPARATOR = compareBy<ChapterProgress>(
             { it.latest ?: -1.0 },
