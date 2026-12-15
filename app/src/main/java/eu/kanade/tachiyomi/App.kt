@@ -278,10 +278,13 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         SecureActivityDelegate.onApplicationStart(this)
         // Torii: bring in what changed on the other devices
         eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.runNow(this)
+        // Torii: and keep in step within seconds while the app is open
+        eu.kanade.tachiyomi.data.sync.ToriiLiveSync.start(this)
     }
 
     override fun onStop(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStopped(this)
+        eu.kanade.tachiyomi.data.sync.ToriiLiveSync.stop()
         // Torii: send out what was read here
         eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.runNow(this)
     }

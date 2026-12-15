@@ -1,5 +1,9 @@
 # Novidades do Torii
 
+
+## 3.16.0
+- Sincronização quase em tempo real com o computador: com o Torii aberto, o que muda num aparelho aparece no outro em poucos segundos
+
 ## 3.15.4
 - Backups do Google com data e hora, sem cópias repetidas do mesmo dia
 

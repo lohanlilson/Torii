@@ -117,6 +117,7 @@ interface AppGraph : ViewModelGraph {
     val javaScriptEngine: JavaScriptEngine
 
     val getFavorites: GetFavorites
+    val getLibraryManga: tachiyomi.domain.manga.interactor.GetLibraryManga
     val getNextChapters: tachiyomi.domain.history.interactor.GetNextChapters
     val getMangaById: tachiyomi.domain.manga.interactor.GetManga
     val setReadStatus: eu.kanade.domain.chapter.interactor.SetReadStatus

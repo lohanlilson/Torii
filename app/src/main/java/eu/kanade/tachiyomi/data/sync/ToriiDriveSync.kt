@@ -91,10 +91,12 @@ object ToriiDriveSync {
         }
         ToriiSyncWorker.setupTask(context)
         ToriiSyncWorker.runNow(context)
+        ToriiLiveSync.start(context)
         return true
     }
 
     fun signOut(context: Context) {
+        ToriiLiveSync.stop()
         prefs(context).edit { clear() }
         ToriiSyncWorker.cancel(context)
     }
@@ -338,6 +340,7 @@ object ToriiDriveSync {
         val local = SyncMerge.local(current, previous, now)
 
         val files = list(context, token)
+        val seen = fingerprint(files, device)
         val dir = File(context.cacheDir, "torii_sync").apply { mkdirs() }
         val remotes = files
             .filter { it.name.startsWith("torii-state-") && it.name != "torii-state-$device.json.gz" }
@@ -353,17 +356,47 @@ object ToriiDriveSync {
         val applied = apply(context, merged, current)
         stateFile(context).writeText(json.encodeToString(SyncState.serializer(), applied))
 
-        val out = File(dir, "state-out.gz").apply { writeBytes(writeState(applied.copy(device = device))) }
+        // Sent only when something changed, so the devices don't keep waking each other up
         val name = "torii-state-$device.json.gz"
-        upload(context, token, name, files.firstOrNull { it.name == name }?.id, out)
-        out.delete()
+        val own = files.firstOrNull { it.name == name }
+        val digest = digest(applied)
+        if (own == null || prefs.getString("sent", null) != digest) {
+            val out = File(dir, "state-out.gz").apply { writeBytes(writeState(applied.copy(device = device))) }
+            upload(context, token, name, own?.id, out)
+            out.delete()
+            prefs.edit { putString("sent", digest) }
+        }
+        prefs.edit { putString("seen", seen) }
 
         dailyBackup(context, token, files, device, dir)
         prefs.edit { putLong("last", System.currentTimeMillis()) }
         return true
     }
 
-    private val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+    /** The other devices' copies and when each last changed. */
+    private fun fingerprint(files: List<DriveFile>, device: String) = files
+        .filter { it.name.startsWith("torii-state-") && it.name != "torii-state-$device.json.gz" }
+        .sortedBy { it.name }
+        .joinToString(";") { "${it.name}=${it.modified}" }
+
+    /** The content of a state, without the time it was made. */
+    private fun digest(state: SyncState): String {
+        val text = json.encodeToString(
+            SyncState.serializer(),
+            state.copy(device = "", updatedAt = 0, manga = state.manga.toSortedMap(), chapters = state.chapters.toSortedMap()),
+        )
+        return java.security.MessageDigest.getInstance("SHA-1").digest(text.encodeToByteArray())
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    /** A light look at the Drive: did another device change something since the last pass? */
+    suspend fun othersChanged(context: Context): Boolean {
+        if (!isOn(context)) return false
+        val token = token(context) ?: return false
+        return fingerprint(list(context, token), deviceId(context)) != prefs(context).getString("seen", null)
+    }
+
+    $old("yyyy-MM-dd", java.util.Locale.US)
 
     /** A full backup a day in the Drive, the last 3 days kept, to go back to if something goes wrong. */
     private suspend fun dailyBackup(context: Context, token: String, files: List<DriveFile>, device: String, dir: File) {
