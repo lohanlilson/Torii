@@ -54,6 +54,7 @@ object ToriiDriveSync {
     fun isOn(context: Context) = prefs(context).getBoolean("on", false)
     fun account(context: Context) = prefs(context).getString("email", null)
     fun lastSync(context: Context) = prefs(context).getLong("last", 0L)
+    fun photo(context: Context) = prefs(context).getString("photo", null)
 
     private fun request() = AuthorizationRequest.builder()
         .setRequestedScopes(listOf(Scope(SCOPE)))
@@ -84,11 +85,14 @@ object ToriiDriveSync {
 
     private suspend fun finishSignIn(context: Context, result: AuthorizationResult): Boolean {
         val token = result.accessToken ?: return false
-        val email = runCatching { email(context, token) }.getOrNull()
+        val user = runCatching { user(context, token) }.getOrNull()
         prefs(context).edit {
             putBoolean("on", true)
-            putString("email", email)
+            putString("email", user?.get("emailAddress"))
+            putString("photo", user?.get("photoLink"))
         }
+        ToriiProfile.adoptGoogle(context, user?.get("displayName"))
+        ToriiProfile.refresh(context)
         ToriiSyncWorker.setupTask(context)
         ToriiSyncWorker.runNow(context)
         ToriiLiveSync.start(context)
@@ -99,6 +103,7 @@ object ToriiDriveSync {
         ToriiLiveSync.stop()
         prefs(context).edit { clear() }
         ToriiSyncWorker.cancel(context)
+        ToriiProfile.refresh(context)
     }
 
     /** A fresh access token without showing anything; null when the user has to sign in again. */
@@ -119,10 +124,11 @@ object ToriiDriveSync {
         }
     }
 
-    private suspend fun email(context: Context, token: String): String? {
-        val text = call(context, token, Request.Builder().url("$API/about?fields=user(emailAddress)"))
-        val user = graph(context).json.parseToJsonElement(text).jsonObject["user"] as? JsonObject
-        return (user?.get("emailAddress") as? JsonPrimitive)?.content
+    /** The account's e-mail, name and photo. */
+    private suspend fun user(context: Context, token: String): Map<String, String> {
+        val text = call(context, token, Request.Builder().url("$API/about?fields=user(emailAddress,displayName,photoLink)"))
+        val user = graph(context).json.parseToJsonElement(text).jsonObject["user"] as? JsonObject ?: return emptyMap()
+        return user.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.content?.let { k to it } }.toMap()
     }
 
     data class DriveFile(val id: String, val name: String, val modified: Long)
@@ -224,7 +230,7 @@ object ToriiDriveSync {
         for ((key, old) in previous.manga) {
             if (key !in manga && old.inLibrary && !old.pending) manga[key] = old.copy(inLibrary = false)
         }
-        return SyncState(device = deviceId(context), manga = manga, chapters = chapters)
+        return SyncState(device = deviceId(context), manga = manga, chapters = chapters, profile = ToriiProfile.toSync(context))
     }
 
     /** Brings this phone to [merged]; what can't be done yet stays marked pending. */
@@ -303,6 +309,7 @@ object ToriiDriveSync {
             }
         }
         updates.chunked(500).forEach { graph.updateChapter.awaitAll(it) }
+        ToriiProfile.fromSync(context, merged.profile)
 
         if (missingSources.isNotEmpty()) {
             runCatching { graph.toriiBackupExtras.installExtensions(missingSources) }
@@ -330,6 +337,13 @@ object ToriiDriveSync {
             return false
         }
         val prefs = prefs(context)
+        // Signed in before the profile existed: take the account's name and photo once
+        if (!prefs.contains("photo")) {
+            runCatching { user(context, token) }.getOrNull()?.let { user ->
+                prefs.edit { putString("photo", user["photoLink"] ?: "") }
+                ToriiProfile.adoptGoogle(context, user["displayName"])
+            }
+        }
         val device = deviceId(context)
         val now = System.currentTimeMillis()
         val previous = runCatching {
@@ -370,6 +384,7 @@ object ToriiDriveSync {
 
         dailyBackup(context, token, files, device, dir)
         prefs.edit { putLong("last", System.currentTimeMillis()) }
+        ToriiProfile.refresh(context)
         return true
     }
 
@@ -396,7 +411,7 @@ object ToriiDriveSync {
         return fingerprint(list(context, token), deviceId(context)) != prefs(context).getString("seen", null)
     }
 
-    $old("yyyy-MM-dd", java.util.Locale.US)
+    private val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
 
     /** A full backup a day in the Drive, the last 3 days kept, to go back to if something goes wrong. */
     private suspend fun dailyBackup(context: Context, token: String, files: List<DriveFile>, device: String, dir: File) {

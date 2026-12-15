@@ -179,120 +179,19 @@ object SettingsDataScreen : SearchableSettings {
         )
     }
 
-    /** Torii: phone and computer in step through the user's Google Drive. */
+    /** Torii: the Google account now lives in the profile ("Você" → the profile). */
     @Composable
     private fun getSyncGroup(): Preference.PreferenceGroup {
-        val context = LocalContext.current
-        val syncNavigator = LocalNavigator.currentOrThrow
-        val scope = rememberCoroutineScope()
-        var version by remember { mutableIntStateOf(0) }
-        val on = remember(version) { eu.kanade.tachiyomi.data.sync.ToriiDriveSync.isOn(context) }
-        val email = remember(version) { eu.kanade.tachiyomi.data.sync.ToriiDriveSync.account(context) }
-        val last = remember(version) { eu.kanade.tachiyomi.data.sync.ToriiDriveSync.lastSync(context) }
-
-        val googleScreen = rememberLauncherForActivityResult(
-            ActivityResultContracts.StartIntentSenderForResult(),
-        ) { result ->
-            scope.launch {
-                val ok = runCatching {
-                    eu.kanade.tachiyomi.data.sync.ToriiDriveSync.onSignInResult(context, result.data)
-                }.getOrDefault(false)
-                context.toast(if (ok) "Sincronização ligada" else "Não foi possível entrar com o Google")
-                version++
-            }
-        }
-
-        val lastText = if (last == 0L) {
-            "Ainda não sincronizou"
-        } else {
-            "Última: " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
-                .format(java.util.Date(last))
-        }
-
+        val navigator = LocalNavigator.currentOrThrow
         return Preference.PreferenceGroup(
             title = "Sincronizar com o computador",
-            preferenceItems = if (!on) {
-                listOf(
-                    Preference.PreferenceItem.TextPreference(
-                        title = "Entrar com o Google",
-                        subtitle = "Estante, capítulos lidos e histórico iguais no celular e no Torii do computador. " +
-                            "Usa só uma pasta oculta do app no seu Google Drive",
-                        onClick = {
-                            scope.launch {
-                                try {
-                                    val screen = eu.kanade.tachiyomi.data.sync.ToriiDriveSync.signIn(context)
-                                    if (screen != null) {
-                                        googleScreen.launch(
-                                            androidx.activity.result.IntentSenderRequest.Builder(screen.intentSender)
-                                                .build(),
-                                        )
-                                    } else {
-                                        context.toast("Sincronização ligada")
-                                        version++
-                                    }
-                                } catch (e: Exception) {
-                                    logcat(LogPriority.ERROR, e)
-                                    context.toast("Não foi possível entrar com o Google")
-                                }
-                            }
-                        },
-                    ),
-                )
-            } else {
-                listOf(
-                    Preference.PreferenceItem.TextPreference(
-                        title = "Sincronizar agora",
-                        subtitle = listOfNotNull(email, lastText).joinToString(" · "),
-                        onClick = {
-                            eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.runNow(context)
-                            context.toast("Sincronizando…")
-                        },
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = "Restaurar um backup do Google",
-                        subtitle = "Um backup por dia fica guardado por 3 dias",
-                        onClick = {
-                            scope.launch {
-                                val list = runCatching { eu.kanade.tachiyomi.data.sync.ToriiDriveSync.backups(context) }
-                                    .getOrDefault(emptyList())
-                                if (list.isEmpty()) {
-                                    context.toast("Nenhum backup no Google ainda")
-                                    return@launch
-                                }
-                                val labels = list.map {
-                                    val device = if (it.device.startsWith("android")) "celular" else "computador"
-                                    val whenText = java.text.SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", java.util.Locale("pt", "BR"))
-                                        .format(java.util.Date(it.modified))
-                                    "$whenText · $device"
-                                }.toTypedArray()
-                                android.app.AlertDialog.Builder(context)
-                                    .setTitle("Restaurar backup")
-                                    .setItems(labels) { _, which ->
-                                        scope.launch {
-                                            try {
-                                                context.toast("Baixando o backup…")
-                                                val uri = eu.kanade.tachiyomi.data.sync.ToriiDriveSync.downloadBackup(context, list[which])
-                                                syncNavigator.push(RestoreBackupScreen(uri.toString()))
-                                            } catch (e: Exception) {
-                                                context.toast("Não foi possível baixar: ${e.message}")
-                                            }
-                                        }
-                                    }
-                                    .setNegativeButton(android.R.string.cancel, null)
-                                    .show()
-                            }
-                        },
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = "Sair da conta Google",
-                        subtitle = "Para de sincronizar. Nada é apagado deste aparelho",
-                        onClick = {
-                            eu.kanade.tachiyomi.data.sync.ToriiDriveSync.signOut(context)
-                            version++
-                        },
-                    ),
-                )
-            },
+            preferenceItems = listOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = "Conta Google e sincronização",
+                    subtitle = "Fica no seu perfil, na aba Você",
+                    onClick = { navigator.push(eu.kanade.tachiyomi.ui.more.ProfileScreen()) },
+                ),
+            ),
         )
     }
 

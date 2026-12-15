@@ -64,8 +64,12 @@ data object MoreTab : Tab {
         val downloadQueueState by viewModel.downloadQueueState.collectAsState()
         val stats by viewModel.stats.collectAsState()
         androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.refreshStats() }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val profile by androidx.compose.runtime.remember { eu.kanade.tachiyomi.data.sync.ToriiProfile.flow(context) }.collectAsState()
         MoreScreen(
             stats = stats,
+            profile = profile,
+            onClickProfile = { navigator.push(ProfileScreen()) },
             onClickHistory = { tabNavigator.current = eu.kanade.tachiyomi.ui.history.HistoryTab },
             downloadQueueStateProvider = { downloadQueueState },
             downloadedOnly = viewModel.downloadedOnly,

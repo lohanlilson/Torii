@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
@@ -40,6 +41,8 @@ import tachiyomi.presentation.core.i18n.stringResource
 @Composable
 fun MoreScreen(
     stats: YouStats,
+    profile: eu.kanade.tachiyomi.data.sync.ToriiProfile.Profile,
+    onClickProfile: () -> Unit,
     onClickHistory: () -> Unit,
     downloadQueueStateProvider: () -> DownloadQueueState,
     downloadedOnly: Boolean,
@@ -58,7 +61,7 @@ fun MoreScreen(
 
     Scaffold { contentPadding ->
         ScrollbarLazyColumn(contentPadding = contentPadding) {
-            item { YouHeader(stats) }
+            item { YouHeader(stats, profile, onClickProfile) }
             item { PreferenceGroupHeader("Leitura") }
             item {
                 TextPreferenceWidget(
@@ -207,7 +210,11 @@ private fun formatReadTime(minutes: Long, numberFormat: java.text.NumberFormat):
 }
 
 @Composable
-private fun YouHeader(stats: YouStats) {
+private fun YouHeader(
+    stats: YouStats,
+    profile: eu.kanade.tachiyomi.data.sync.ToriiProfile.Profile,
+    onClickProfile: () -> Unit,
+) {
     val numberFormat = androidx.compose.runtime.remember { java.text.NumberFormat.getIntegerInstance() }
     androidx.compose.foundation.layout.Column(
         modifier = Modifier
@@ -215,13 +222,39 @@ private fun YouHeader(stats: YouStats) {
             .background(androidx.compose.ui.graphics.Color(0xFFA61E2E))
             .padding(horizontal = 20.dp, vertical = 20.dp),
     ) {
-        Text(
-            text = "Você",
-            color = androidx.compose.ui.graphics.Color(0xFFF6F1E7),
-            fontFamily = tachiyomi.presentation.core.theme.ToriiDisplayFont,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
-            fontSize = 28.sp,
-        )
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(Modifier.clickable(onClick = onClickProfile)),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
+            eu.kanade.tachiyomi.ui.more.ToriiAvatar(profile, 56.dp)
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 14.dp),
+            ) {
+                Text(
+                    text = profile.displayName,
+                    color = androidx.compose.ui.graphics.Color(0xFFF6F1E7),
+                    fontFamily = tachiyomi.presentation.core.theme.ToriiDisplayFont,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
+                    fontSize = 26.sp,
+                    maxLines = 1,
+                )
+                Text(
+                    text = if (profile.online) {
+                        "Online · ${profile.email ?: "Conta Google"}"
+                    } else {
+                        "Perfil offline · toque para entrar com o Google"
+                    },
+                    color = androidx.compose.ui.graphics.Color(0xFFF6D9D6),
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                )
+            }
+            Text(text = "›", color = androidx.compose.ui.graphics.Color(0xFFF6F1E7), fontSize = 28.sp)
+        }
         androidx.compose.foundation.layout.Row(
             modifier = Modifier
                 .fillMaxWidth()

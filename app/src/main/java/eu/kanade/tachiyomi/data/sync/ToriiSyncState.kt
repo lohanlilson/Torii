@@ -15,6 +15,15 @@ data class SyncState(
     val updatedAt: Long = 0,
     val manga: Map<String, SyncManga> = emptyMap(),
     val chapters: Map<String, SyncChapter> = emptyMap(),
+    /** The user's profile (name and avatar); the newest edit wins. */
+    val profile: SyncProfile? = null,
+)
+
+@Serializable
+data class SyncProfile(
+    val name: String = "",
+    val avatar: String = "",
+    val at: Long = 0,
 )
 
 @Serializable
@@ -93,7 +102,7 @@ object SyncMerge {
                 else -> c.copy(at = now)
             }
         }
-        return SyncState(device = current.device, updatedAt = now, manga = manga, chapters = chapters)
+        return SyncState(device = current.device, updatedAt = now, manga = manga, chapters = chapters, profile = current.profile)
     }
 
     /** Every item from whichever side changed it last. */
@@ -128,6 +137,7 @@ object SyncMerge {
                 }
             }
         }
-        return SyncState(device = device, updatedAt = now, manga = manga, chapters = chapters)
+        val profile = states.mapNotNull { it.profile }.maxByOrNull { it.at }
+        return SyncState(device = device, updatedAt = now, manga = manga, chapters = chapters, profile = profile)
     }
 }

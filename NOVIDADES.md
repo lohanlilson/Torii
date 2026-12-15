@@ -1,7 +1,8 @@
 # Novidades do Torii
 
-
 ## 3.16.0
+- Perfil na aba Você: nome e avatar. Offline fica só no celular; com a conta Google, o perfil é o mesmo no computador (dá para usar a foto do Google)
+- A conta Google saiu de Dados e armazenamento e agora fica no perfil
 - Sincronização quase em tempo real com o computador: com o Torii aberto, o que muda num aparelho aparece no outro em poucos segundos
 
 ## 3.15.4
