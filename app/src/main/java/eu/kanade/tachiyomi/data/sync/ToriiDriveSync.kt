@@ -308,9 +308,21 @@ object ToriiDriveSync {
         return merged.copy(manga = manga, chapters = chapters)
     }
 
+    private val running = kotlinx.coroutines.sync.Mutex()
+
     /** One pass: what changed here and on the other devices, merged item by item by the time of each change. */
     suspend fun sync(context: Context): Boolean {
         if (!isOn(context)) return false
+        // One pass at a time: two at once would send the day's backup twice
+        if (!running.tryLock()) return false
+        try {
+            return syncOnce(context)
+        } finally {
+            running.unlock()
+        }
+    }
+
+    private suspend fun syncOnce(context: Context): Boolean {
         val token = token(context) ?: run {
             logcat(LogPriority.WARN) { "Torii sync: sign-in needed" }
             return false
@@ -369,6 +381,9 @@ object ToriiDriveSync {
             upload(context, token, name, null, out)
             out.delete()
         }
+        files.filter { it.name.startsWith("torii-backup-") }.groupBy { it.name }.values
+            .flatMap { same -> same.sortedByDescending { it.modified }.drop(1) }
+            .forEach { runCatching { delete(context, token, it.id) } }
         val oldest = day.format(java.util.Date(System.currentTimeMillis() - 3L * 24 * 60 * 60 * 1000))
         for (file in files.filter { it.name.startsWith("torii-backup-") }) {
             val date = file.name.removePrefix("torii-backup-").take(10)
@@ -387,6 +402,7 @@ object ToriiDriveSync {
         val token = token(context) ?: return emptyList()
         return list(context, token)
             .filter { it.name.startsWith("torii-backup-") }
+            .groupBy { it.name }.map { (_, same) -> same.maxBy { it.modified } }
             .map {
                 val rest = it.name.removePrefix("torii-backup-").removeSuffix(".tachibk")
                 DriveBackup(it.id, it.name, rest.take(10), rest.drop(11), it.modified)

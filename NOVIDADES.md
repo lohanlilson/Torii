@@ -1,5 +1,8 @@
 # Novidades do Torii
 
+## 3.15.4
+- Backups do Google com data e hora, sem cópias repetidas do mesmo dia
+
 ## 3.15.3
 - Migrar, juntar fontes e a troca automática não confundem mais o mangá com a novel da mesma história (numeração muito maior não conta como "mais avançada")
 

@@ -261,8 +261,9 @@ object SettingsDataScreen : SearchableSettings {
                                 }
                                 val labels = list.map {
                                     val device = if (it.device.startsWith("android")) "celular" else "computador"
-                                    val parts = it.date.split("-")
-                                    "${parts.getOrNull(2)}/${parts.getOrNull(1)}/${parts.getOrNull(0)} · $device"
+                                    val whenText = java.text.SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", java.util.Locale("pt", "BR"))
+                                        .format(java.util.Date(it.modified))
+                                    "$whenText · $device"
                                 }.toTypedArray()
                                 android.app.AlertDialog.Builder(context)
                                     .setTitle("Restaurar backup")
