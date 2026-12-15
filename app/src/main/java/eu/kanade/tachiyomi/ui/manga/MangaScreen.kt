@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import mihon.app.di.appGraph
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -135,7 +137,10 @@ class MangaScreen(
             },
         )
 
+        val coverColors by remember { context.appGraph.uiPreferences.coverColors.changes() }
+            .collectAsState(initial = true)
         CompositionLocalProvider(LocalToriiMangaExtras provides toriiExtras) {
+        eu.kanade.presentation.manga.ToriiCoverTheme(successState.manga, coverColors) {
         MangaScreen(
             state = successState,
             snackbarHostState = viewModel.snackbarHostState,
@@ -201,6 +206,7 @@ class MangaScreen(
             onAllChapterSelected = viewModel::toggleAllSelection,
             onInvertSelection = viewModel::invertSelection,
         )
+        }
         }
 
         var showScanlatorsDialog by remember { mutableStateOf(false) }
