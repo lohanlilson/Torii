@@ -366,6 +366,8 @@ class ReaderActivity : BaseActivity() {
     override fun onPause() {
         viewModel.saveHistory()
         super.onPause()
+        // Torii: what was just read goes to the other devices
+        eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.runNow(applicationContext)
         // Torii: the "Continuar lendo" widget follows the chapter read last, once the history above is written
         val appContext = applicationContext
         androidx.lifecycle.ProcessLifecycleOwner.get().lifecycleScope.launch {

@@ -137,6 +137,12 @@ interface AppGraph : ViewModelGraph {
     val backupCreatorFactory: eu.kanade.tachiyomi.data.backup.create.BackupCreator.Factory
     val backupRestorerFactory: eu.kanade.tachiyomi.data.backup.restore.BackupRestorer.Factory
     val backupNotifier: eu.kanade.tachiyomi.data.backup.BackupNotifier
+    val updateManga: eu.kanade.domain.manga.interactor.UpdateManga
+    val mangaRepository: tachiyomi.domain.manga.repository.MangaRepository
+    val updateChapter: tachiyomi.domain.chapter.interactor.UpdateChapter
+    val setMangaCategories: tachiyomi.domain.category.interactor.SetMangaCategories
+    val createCategoryWithName: tachiyomi.domain.category.interactor.CreateCategoryWithName
+    val toriiBackupExtras: eu.kanade.tachiyomi.data.backup.ToriiBackupExtras
 
     @DependencyGraph.Factory
     fun interface Factory {

@@ -183,6 +183,7 @@ object SettingsDataScreen : SearchableSettings {
     @Composable
     private fun getSyncGroup(): Preference.PreferenceGroup {
         val context = LocalContext.current
+        val syncNavigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
         var version by remember { mutableIntStateOf(0) }
         val on = remember(version) { eu.kanade.tachiyomi.data.sync.ToriiDriveSync.isOn(context) }
@@ -245,6 +246,40 @@ object SettingsDataScreen : SearchableSettings {
                         onClick = {
                             eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.runNow(context)
                             context.toast("Sincronizando…")
+                        },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = "Restaurar um backup do Google",
+                        subtitle = "Um backup por dia fica guardado por 3 dias",
+                        onClick = {
+                            scope.launch {
+                                val list = runCatching { eu.kanade.tachiyomi.data.sync.ToriiDriveSync.backups(context) }
+                                    .getOrDefault(emptyList())
+                                if (list.isEmpty()) {
+                                    context.toast("Nenhum backup no Google ainda")
+                                    return@launch
+                                }
+                                val labels = list.map {
+                                    val device = if (it.device.startsWith("android")) "celular" else "computador"
+                                    val parts = it.date.split("-")
+                                    "${parts.getOrNull(2)}/${parts.getOrNull(1)}/${parts.getOrNull(0)} · $device"
+                                }.toTypedArray()
+                                android.app.AlertDialog.Builder(context)
+                                    .setTitle("Restaurar backup")
+                                    .setItems(labels) { _, which ->
+                                        scope.launch {
+                                            try {
+                                                context.toast("Baixando o backup…")
+                                                val uri = eu.kanade.tachiyomi.data.sync.ToriiDriveSync.downloadBackup(context, list[which])
+                                                syncNavigator.push(RestoreBackupScreen(uri.toString()))
+                                            } catch (e: Exception) {
+                                                context.toast("Não foi possível baixar: ${e.message}")
+                                            }
+                                        }
+                                    }
+                                    .setNegativeButton(android.R.string.cancel, null)
+                                    .show()
+                            }
                         },
                     ),
                     Preference.PreferenceItem.TextPreference(

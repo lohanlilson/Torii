@@ -123,7 +123,7 @@ object ToriiDriveSync {
         return (user?.get("emailAddress") as? JsonPrimitive)?.content
     }
 
-    private data class DriveFile(val id: String, val name: String, val modified: Long)
+    data class DriveFile(val id: String, val name: String, val modified: Long)
 
     private suspend fun list(context: Context, token: String): List<DriveFile> {
         val url = "$API/files?spaces=appDataFolder&pageSize=100&fields=files(id,name,modifiedTime)"
@@ -170,12 +170,144 @@ object ToriiDriveSync {
         }
     }
 
-    private fun deviceName(context: Context): String {
+    private fun deviceId(context: Context): String {
         val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "android"
-        return "torii-android-$id.tachibk"
+        return "android-$id"
     }
 
-    /** One pass: take in the other devices' changes, then share this one's. */
+    private val json = kotlinx.serialization.json.Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = false
+    }
+
+    private fun stateFile(context: Context) = File(context.filesDir, "torii_sync_state.json")
+
+    private fun readState(bytes: ByteArray): SyncState =
+        json.decodeFromString(SyncState.serializer(), java.util.zip.GZIPInputStream(bytes.inputStream()).readBytes().decodeToString())
+
+    private fun writeState(state: SyncState): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(out).use { it.write(json.encodeToString(SyncState.serializer(), state).encodeToByteArray()) }
+        return out.toByteArray()
+    }
+
+    /** What this phone has right now. */
+    private suspend fun currentState(context: Context, previous: SyncState): SyncState {
+        val graph = graph(context)
+        val manga = mutableMapOf<String, SyncManga>()
+        val chapters = mutableMapOf<String, SyncChapter>()
+        for (m in graph.getFavorites.await()) {
+            val key = SyncKeys.manga(m.source, m.url)
+            manga[key] = SyncManga(
+                source = m.source.toString(),
+                url = m.url,
+                title = m.title,
+                thumbnail = m.thumbnailUrl,
+                inLibrary = true,
+                categories = graph.getCategories.await(m.id).filter { it.id != 0L }.map { it.name },
+            )
+            for (c in graph.getChaptersByMangaId.await(m.id)) {
+                chapters[SyncKeys.chapter(m.source, m.url, c.url)] = SyncChapter(
+                    url = c.url,
+                    name = c.name,
+                    number = c.chapterNumber,
+                    read = c.read,
+                    bookmark = c.bookmark,
+                    page = c.lastPageRead.toInt(),
+                )
+            }
+        }
+        // Left the shelf here since the last sync
+        for ((key, old) in previous.manga) {
+            if (key !in manga && old.inLibrary && !old.pending) manga[key] = old.copy(inLibrary = false)
+        }
+        return SyncState(device = deviceId(context), manga = manga, chapters = chapters)
+    }
+
+    /** Brings this phone to [merged]; what can't be done yet stays marked pending. */
+    private suspend fun apply(context: Context, merged: SyncState, current: SyncState): SyncState {
+        val graph = graph(context)
+        val manga = merged.manga.toMutableMap()
+        val chapters = merged.chapters.toMutableMap()
+        val dbIds = mutableMapOf<String, Long>()
+        val missingSources = mutableSetOf<Long>()
+        var categories = graph.getCategories.await()
+
+        for ((key, m) in merged.manga) {
+            val here = current.manga[key]
+            val source = m.source.toLongOrNull() ?: continue
+            var db = graph.mangaRepository.getMangaByUrlAndSourceId(m.url, source)
+            try {
+                if (m.inLibrary && here?.inLibrary != true) {
+                    if (db == null) {
+                        if (graph.sourceManager.get(source) == null) {
+                            missingSources += source
+                            manga[key] = m.copy(pending = true)
+                            continue
+                        }
+                        db = graph.networkToLocalManga(
+                            tachiyomi.domain.manga.model.Manga.create()
+                                .copy(url = m.url, title = m.title, source = source, thumbnailUrl = m.thumbnail),
+                        )
+                    }
+                    graph.updateManga.awaitUpdateFavorite(db.id, true)
+                    runCatching { graph.updateMangaFromRemote(db, fetchChapters = true) }
+                } else if (!m.inLibrary && here?.inLibrary == true && db != null) {
+                    graph.updateManga.awaitUpdateFavorite(db.id, false)
+                }
+                if (db != null && m.inLibrary && m.categories.sorted() != here?.categories?.sorted()) {
+                    for (name in m.categories.filter { n -> categories.none { it.name == n } }) {
+                        graph.createCategoryWithName.await(name)
+                    }
+                    categories = graph.getCategories.await()
+                    graph.setMangaCategories.await(db.id, categories.filter { it.name in m.categories }.map { it.id })
+                }
+                if (db != null) dbIds[key] = db.id
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Torii sync: ${m.title}" }
+                manga[key] = m.copy(pending = true)
+            }
+        }
+
+        // Chapters, title by title
+        val updates = mutableListOf<tachiyomi.domain.chapter.model.ChapterUpdate>()
+        for ((mangaKey, entries) in merged.chapters.entries.groupBy { it.key.split("|", limit = 3).take(2).joinToString("|") }) {
+            val mangaId = dbIds[mangaKey] ?: run {
+                val m = merged.manga[mangaKey]
+                val source = m?.source?.toLongOrNull()
+                if (m != null && source != null) graph.mangaRepository.getMangaByUrlAndSourceId(m.url, source)?.id else null
+            }
+            if (mangaId == null) {
+                entries.forEach { (k, c) -> if (current.chapters[k] == null) chapters[k] = c.copy(pending = true) }
+                continue
+            }
+            val byUrl = graph.getChaptersByMangaId.await(mangaId).associateBy { it.url }
+            for ((k, c) in entries) {
+                val local = byUrl[c.url]
+                if (local == null) {
+                    chapters[k] = c.copy(pending = true)
+                    continue
+                }
+                if (local.read != c.read || local.bookmark != c.bookmark || local.lastPageRead.toInt() != c.page) {
+                    updates += tachiyomi.domain.chapter.model.ChapterUpdate(local.id) {
+                        read = c.read
+                        bookmark = c.bookmark
+                        lastPageRead = c.page
+                    }
+                }
+            }
+        }
+        updates.chunked(500).forEach { graph.updateChapter.awaitAll(it) }
+
+        if (missingSources.isNotEmpty()) {
+            runCatching { graph.toriiBackupExtras.installExtensions(missingSources) }
+        }
+        return merged.copy(manga = manga, chapters = chapters)
+    }
+
+    /** One pass: what changed here and on the other devices, merged item by item by the time of each change. */
     suspend fun sync(context: Context): Boolean {
         if (!isOn(context)) return false
         val token = token(context) ?: run {
@@ -183,46 +315,89 @@ object ToriiDriveSync {
             return false
         }
         val prefs = prefs(context)
-        val own = deviceName(context)
-        val graph = graph(context)
-        val dir = File(context.cacheDir, "torii_sync").apply { mkdirs() }
+        val device = deviceId(context)
+        val now = System.currentTimeMillis()
+        val previous = runCatching {
+            json.decodeFromString(SyncState.serializer(), stateFile(context).readText())
+        }.getOrDefault(SyncState(device = device))
+
+        val current = currentState(context, previous)
+        val local = SyncMerge.local(current, previous, now)
 
         val files = list(context, token)
-        // Others first, so what this device shares already has their changes
-        for (file in files.filter { it.name != own && it.name.endsWith(".tachibk") }) {
-            val key = "seen_${file.name}"
-            if (file.modified <= prefs.getLong(key, 0L)) continue
-            val local = File(dir, "in.tachibk")
-            download(context, token, file.id, local)
-            graph.backupRestorerFactory.create(notifier = graph.backupNotifier, isSync = true).restore(
-                Uri.fromFile(local),
-                RestoreOptions(
-                    libraryEntries = true,
-                    categories = true,
-                    appSettings = false,
-                    extensionStores = true,
-                    sourceSettings = false,
-                ),
-            )
-            prefs.edit { putLong(key, file.modified) }
-            local.delete()
-        }
+        val dir = File(context.cacheDir, "torii_sync").apply { mkdirs() }
+        val remotes = files
+            .filter { it.name.startsWith("torii-state-") && it.name != "torii-state-$device.json.gz" }
+            .mapNotNull { file ->
+                runCatching {
+                    val tmp = File(dir, "state.gz")
+                    download(context, token, file.id, tmp)
+                    readState(tmp.readBytes()).also { tmp.delete() }
+                }.getOrNull()
+            }
 
-        val out = File(dir, "out.tachibk").apply {
-            delete()
-            createNewFile()
-        }
-        graph.backupCreatorFactory.create(isAutoBackup = false).backup(
-            Uri.fromFile(out),
-            BackupOptions(
-                appSettings = false,
-                sourceSettings = false,
-                privateSettings = false,
-            ),
-        )
-        upload(context, token, own, files.firstOrNull { it.name == own }?.id, out)
+        val merged = SyncMerge.merge(listOf(local) + remotes, device, now)
+        val applied = apply(context, merged, current)
+        stateFile(context).writeText(json.encodeToString(SyncState.serializer(), applied))
+
+        val out = File(dir, "state-out.gz").apply { writeBytes(writeState(applied.copy(device = device))) }
+        val name = "torii-state-$device.json.gz"
+        upload(context, token, name, files.firstOrNull { it.name == name }?.id, out)
         out.delete()
+
+        dailyBackup(context, token, files, device, dir)
         prefs.edit { putLong("last", System.currentTimeMillis()) }
         return true
+    }
+
+    private val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+
+    /** A full backup a day in the Drive, the last 3 days kept, to go back to if something goes wrong. */
+    private suspend fun dailyBackup(context: Context, token: String, files: List<DriveFile>, device: String, dir: File) {
+        val today = day.format(java.util.Date())
+        val name = "torii-backup-$today-$device.tachibk"
+        if (files.none { it.name == name }) {
+            val out = File(dir, "backup.tachibk").apply {
+                delete()
+                createNewFile()
+            }
+            graph(context).backupCreatorFactory.create(isAutoBackup = false).backup(
+                Uri.fromFile(out),
+                BackupOptions(appSettings = true, sourceSettings = true, privateSettings = false),
+            )
+            upload(context, token, name, null, out)
+            out.delete()
+        }
+        val oldest = day.format(java.util.Date(System.currentTimeMillis() - 3L * 24 * 60 * 60 * 1000))
+        for (file in files.filter { it.name.startsWith("torii-backup-") }) {
+            val date = file.name.removePrefix("torii-backup-").take(10)
+            if (date < oldest) runCatching { delete(context, token, file.id) }
+        }
+    }
+
+    private suspend fun delete(context: Context, token: String, id: String) {
+        call(context, token, Request.Builder().url("$API/files/$id").delete())
+    }
+
+    data class DriveBackup(val id: String, val name: String, val date: String, val device: String, val modified: Long)
+
+    /** The backups kept in the Drive, newest first. */
+    suspend fun backups(context: Context): List<DriveBackup> {
+        val token = token(context) ?: return emptyList()
+        return list(context, token)
+            .filter { it.name.startsWith("torii-backup-") }
+            .map {
+                val rest = it.name.removePrefix("torii-backup-").removeSuffix(".tachibk")
+                DriveBackup(it.id, it.name, rest.take(10), rest.drop(11), it.modified)
+            }
+            .sortedByDescending { it.modified }
+    }
+
+    /** Downloads one of [backups] to a file the restore screen can open. */
+    suspend fun downloadBackup(context: Context, backup: DriveBackup): Uri {
+        val token = token(context) ?: throw IllegalStateException("Entre com o Google de novo")
+        val file = File(context.cacheDir, "torii_restore.tachibk")
+        download(context, token, backup.id, file)
+        return Uri.fromFile(file)
     }
 }

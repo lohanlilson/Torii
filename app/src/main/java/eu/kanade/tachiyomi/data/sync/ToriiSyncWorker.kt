@@ -16,7 +16,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import java.util.concurrent.TimeUnit
 
-/** Torii: runs [ToriiDriveSync] when the app opens, every hour, and when asked. */
+/** Torii: runs [ToriiDriveSync] when the app opens or closes, every 15 minutes, and when asked; offline, it waits for the internet. */
 class ToriiSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -40,7 +40,7 @@ class ToriiSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
         fun setupTask(context: Context) {
             if (!ToriiDriveSync.isOn(context)) return
-            val request = PeriodicWorkRequestBuilder<ToriiSyncWorker>(1, TimeUnit.HOURS, 15, TimeUnit.MINUTES)
+            val request = PeriodicWorkRequestBuilder<ToriiSyncWorker>(15, TimeUnit.MINUTES)
                 .setConstraints(constraints)
                 .addTag(TAG)
                 .build()
@@ -54,7 +54,7 @@ class ToriiSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .addTag(TAG_NOW)
                 .build()
-            context.workManager.enqueueUniqueWork(TAG_NOW, ExistingWorkPolicy.KEEP, request)
+            context.workManager.enqueueUniqueWork(TAG_NOW, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         }
 
         fun cancel(context: Context) {

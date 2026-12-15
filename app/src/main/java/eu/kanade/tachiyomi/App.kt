@@ -148,7 +148,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         eu.kanade.tachiyomi.data.library.ToriiDailyWorker.setupTask(this)
         eu.kanade.tachiyomi.data.library.ToriiAutoJoinWorker.setupTask(this)
         eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.setupTask(this)
-        eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.runNow(this)
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
@@ -277,10 +276,14 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStart(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStart(this)
+        // Torii: bring in what changed on the other devices
+        eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.runNow(this)
     }
 
     override fun onStop(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStopped(this)
+        // Torii: send out what was read here
+        eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.runNow(this)
     }
 
     override fun getPackageName(): String {
