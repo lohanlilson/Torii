@@ -133,6 +133,11 @@ interface AppGraph : ViewModelGraph {
 
     val getExtensionStoreCountAsFlow: GetExtensionStoreCountAsFlow
 
+    // Torii: Google Drive sync
+    val backupCreatorFactory: eu.kanade.tachiyomi.data.backup.create.BackupCreator.Factory
+    val backupRestorerFactory: eu.kanade.tachiyomi.data.backup.restore.BackupRestorer.Factory
+    val backupNotifier: eu.kanade.tachiyomi.data.backup.BackupNotifier
+
     @DependencyGraph.Factory
     fun interface Factory {
         fun create(@Provides context: Context, @Provides @IsDebugBuild isDebugBuild: Boolean): AppGraph

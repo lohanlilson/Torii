@@ -147,6 +147,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         // Torii: daily look for further-ahead sources and cleanup of read downloads
         eu.kanade.tachiyomi.data.library.ToriiDailyWorker.setupTask(this)
         eu.kanade.tachiyomi.data.library.ToriiAutoJoinWorker.setupTask(this)
+        eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.setupTask(this)
+        eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.runNow(this)
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 

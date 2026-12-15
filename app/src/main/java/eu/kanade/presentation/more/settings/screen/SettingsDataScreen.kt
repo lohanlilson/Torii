@@ -103,6 +103,7 @@ object SettingsDataScreen : SearchableSettings {
             getStorageLocationPref(storagePreferences = storagePreferences),
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_storage_location_info)),
 
+            getSyncGroup(),
             getBackupAndRestoreGroup(backupPreferences = backupPreferences),
             getDataGroup(),
             getExportGroup(),
@@ -174,6 +175,87 @@ object SettingsDataScreen : SearchableSettings {
                 } catch (e: ActivityNotFoundException) {
                     context.toast(MR.strings.file_picker_error)
                 }
+            },
+        )
+    }
+
+    /** Torii: phone and computer in step through the user's Google Drive. */
+    @Composable
+    private fun getSyncGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var version by remember { mutableIntStateOf(0) }
+        val on = remember(version) { eu.kanade.tachiyomi.data.sync.ToriiDriveSync.isOn(context) }
+        val email = remember(version) { eu.kanade.tachiyomi.data.sync.ToriiDriveSync.account(context) }
+        val last = remember(version) { eu.kanade.tachiyomi.data.sync.ToriiDriveSync.lastSync(context) }
+
+        val googleScreen = rememberLauncherForActivityResult(
+            ActivityResultContracts.StartIntentSenderForResult(),
+        ) { result ->
+            scope.launch {
+                val ok = runCatching {
+                    eu.kanade.tachiyomi.data.sync.ToriiDriveSync.onSignInResult(context, result.data)
+                }.getOrDefault(false)
+                context.toast(if (ok) "Sincronização ligada" else "Não foi possível entrar com o Google")
+                version++
+            }
+        }
+
+        val lastText = if (last == 0L) {
+            "Ainda não sincronizou"
+        } else {
+            "Última: " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+                .format(java.util.Date(last))
+        }
+
+        return Preference.PreferenceGroup(
+            title = "Sincronizar com o computador",
+            preferenceItems = if (!on) {
+                listOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = "Entrar com o Google",
+                        subtitle = "Estante, capítulos lidos e histórico iguais no celular e no Torii do computador. " +
+                            "Usa só uma pasta oculta do app no seu Google Drive",
+                        onClick = {
+                            scope.launch {
+                                try {
+                                    val screen = eu.kanade.tachiyomi.data.sync.ToriiDriveSync.signIn(context)
+                                    if (screen != null) {
+                                        googleScreen.launch(
+                                            androidx.activity.result.IntentSenderRequest.Builder(screen.intentSender)
+                                                .build(),
+                                        )
+                                    } else {
+                                        context.toast("Sincronização ligada")
+                                        version++
+                                    }
+                                } catch (e: Exception) {
+                                    logcat(LogPriority.ERROR, e)
+                                    context.toast("Não foi possível entrar com o Google")
+                                }
+                            }
+                        },
+                    ),
+                )
+            } else {
+                listOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = "Sincronizar agora",
+                        subtitle = listOfNotNull(email, lastText).joinToString(" · "),
+                        onClick = {
+                            eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.runNow(context)
+                            context.toast("Sincronizando…")
+                        },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = "Sair da conta Google",
+                        subtitle = "Para de sincronizar. Nada é apagado deste aparelho",
+                        onClick = {
+                            eu.kanade.tachiyomi.data.sync.ToriiDriveSync.signOut(context)
+                            version++
+                        },
+                    ),
+                )
             },
         )
     }

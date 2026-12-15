@@ -37,8 +37,8 @@ android {
     defaultConfig {
         applicationId = "com.lohanlilson.lectio"
 
-        versionCode = 82
-        versionName = "3.13.0"
+        versionCode = 83
+        versionName = "3.14.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
@@ -308,6 +308,8 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.bundles.markdown)
     implementation(libs.materialKolor)
+    // Torii: Google sign-in for Drive sync
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
 
     // Logging
     implementation(libs.logcat)
