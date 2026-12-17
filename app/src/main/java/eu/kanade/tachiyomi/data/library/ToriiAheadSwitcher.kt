@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.data.library
 
 import android.content.Context
+import eu.kanade.domain.chapter.model.toSChapter
 import eu.kanade.presentation.manga.ToriiLinks
+import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
@@ -14,7 +16,8 @@ import tachiyomi.domain.manga.model.Manga
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Torii: on the library update, a title whose joined source is further ahead moves to that source (as a migration:
+ * Torii: on the library update, a title whose joined source is further ahead (or whose own source blocks reading,
+ * with a captcha or extra clicks) moves to a joined source that lets the chapters be read (as a migration:
  * read chapters, categories, tracking and the other joined sources go along). The chapters it didn't have before,
  * and the unread ones that were downloaded, are downloaded from the new source. They show as new chapters, like any
  * other update.
@@ -44,19 +47,43 @@ object ToriiAheadSwitcher {
         val currentChapters = graph.getChaptersByMangaId.await(current.id)
         val currentLatest = plausibleLatest(currentChapters) ?: -1.0
 
-        // The furthest joined source, after checking each for new chapters
-        var best: Pair<Manga, Double>? = null
+        // Is the source blocking (captcha, extra clicks)? Tested on its newest unread chapter not yet downloaded.
+        val pending = currentChapters
+            .filter { !it.read && it.chapterNumber >= 0 && it.chapterNumber <= currentLatest }
+            .filterNot { graph.downloadManager.isChapterDownloaded(it.name, it.scanlator, it.url, current.title, current.source) }
+            .maxByOrNull { it.chapterNumber }
+        val blocked = pending != null && !readable(graph, current, pending)
+
+        // The joined sources, furthest first, after checking each for new chapters
+        val candidates = mutableListOf<Triple<Manga, Double, List<Chapter>>>()
         for (id in ToriiLinks.get(context, current.id)) {
             val joined = graph.getMangaById.await(id) ?: continue
             runCatching { graph.updateMangaFromRemote(joined, fetchChapters = true) }
-            val latest = plausibleLatest(graph.getChaptersByMangaId.await(id)) ?: continue
+            val chapters = graph.getChaptersByMangaId.await(id)
+            val latest = plausibleLatest(chapters) ?: continue
             // Never the novel, nor a numbering far beyond this title
             if (ChapterProgress.looksLikeNovel(joined.title, current.title)) continue
             if (currentLatest >= 20 && latest > currentLatest * 1.5 + 30) continue
-            if (latest > (best?.second ?: currentLatest)) best = joined to latest
+            candidates += Triple(joined, latest, chapters)
         }
-        val (target, targetLatest) = best ?: return null
-        if (targetLatest < currentLatest + 1.0) return null
+        candidates.sortByDescending { it.second }
+
+        // Ahead of this one; or, when this one blocks, at least with the blocked chapter. And it has to let us read:
+        // a source that blocks too is skipped for the next one. With none, nothing changes.
+        val need = if (blocked) pending!!.chapterNumber else currentLatest + 1.0
+        val (target, targetLatest) = candidates
+            .filter { it.second >= need }
+            .firstOrNull { (joined, latest, chapters) ->
+                val test = if (blocked && latest < currentLatest + 1.0) {
+                    chapters.firstOrNull { it.chapterNumber == pending!!.chapterNumber }
+                } else {
+                    chapters.filter { it.chapterNumber in 0.0..latest }.maxByOrNull { it.chapterNumber }
+                }
+                test != null && readable(graph, joined, test)
+            }
+            ?.let { it.first to it.second }
+            ?: return null
+        if (blocked) logcat(LogPriority.INFO) { "Torii: ${current.title} blocked in its source, moving to ${target.title}" }
 
         // Unread chapters downloaded in the old source get downloaded again in the new one
         val downloadedUnread = currentChapters
@@ -72,10 +99,39 @@ object ToriiAheadSwitcher {
         val moved = graph.getMangaById.await(target.id)?.takeIf { it.favorite } ?: return null
         val chapters = graph.getChaptersByMangaId.await(moved.id).filter { !it.read }
         val newChapters = chapters.filter { it.chapterNumber > currentLatest && it.chapterNumber <= targetLatest }
+        // Blocked chapters of the old source come along too
+        val blockedFrom = if (blocked) pending!!.chapterNumber else Double.MAX_VALUE
         val toDownload = chapters
-            .filter { (it.chapterNumber > currentLatest && it.chapterNumber <= targetLatest) || it.chapterNumber in downloadedUnread }
+            .filter {
+                (it.chapterNumber > currentLatest && it.chapterNumber <= targetLatest) ||
+                    it.chapterNumber in downloadedUnread ||
+                    (it.chapterNumber >= blockedFrom && it.chapterNumber <= targetLatest)
+            }
             .distinctBy { it.chapterNumber }
         return Switch(moved, newChapters, toDownload)
+    }
+
+    /**
+     * Can this chapter actually be read? Gets its pages and the first image, like a download would. A source that asks
+     * for a captcha or extra clicks fails here.
+     */
+    private suspend fun readable(graph: AppGraph, manga: Manga, chapter: Chapter): Boolean {
+        val source = graph.sourceManager.get(manga.source) as? HttpSource ?: return true
+        return withTimeoutOrNull(45.seconds) {
+            try {
+                val pages = source.getPageList(chapter.toSChapter())
+                val page = pages.firstOrNull() ?: return@withTimeoutOrNull false
+                if (page.imageUrl.isNullOrBlank()) page.imageUrl = source.getImageUrl(page)
+                source.getImage(page).use { response ->
+                    response.isSuccessful && response.body.contentType()?.subtype != "html"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.INFO) { "Torii: ${source.name} didn't let ${chapter.name} be read: ${e.message}" }
+                false
+            }
+        } ?: false
     }
 
     /**
