@@ -65,10 +65,26 @@ fun LibraryContent(
             val allItems = remember(categories, getItemsForCategory) {
                 categories.flatMap(getItemsForCategory).distinctBy { it.id }
             }
+            val page = pagerState.currentPage.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
+            val pageItems = categories.getOrNull(page)?.let(getItemsForCategory) ?: allItems
+            val otherTabs = remember(categories, getItemsForCategory, page) {
+                if (categories.size <= 1) {
+                    emptyList()
+                } else {
+                    categories.mapIndexedNotNull { index, category ->
+                        if (index == page) return@mapIndexedNotNull null
+                        val count = getItemsForCategory(category).sumOf { it.unreadCount }
+                        if (count > 0) Triple(category.name.ifBlank { "Sem categoria" }, count, index) else null
+                    }
+                }
+            }
             ToriiLibraryHeader(
                 allItems = allItems,
                 onOpenManga = onClickManga,
                 onResume = onResumeManga,
+                pageItems = pageItems,
+                otherTabs = otherTabs,
+                onOpenTab = { scope.launch { pagerState.animateScrollToPage(it) } },
             )
         }
 

@@ -1,5 +1,8 @@
 # Novidades do Torii
 
+## 3.16.2
+- O aviso de capítulos novos da Estante agora conta só a aba aberta; novidades em outras abas (como Concluídos) aparecem logo abaixo, com atalho para a aba
+
 ## 3.16.1
 - Novos avatares ilustrados da cultura japonesa: máscara de kitsune, maneki-neko, máscara de oni, sakura, torii sob a lua, lanterna, daruma, koi, monte Fuji, onigiri, tsuru e katana
 - O nome do perfil não fica mais cortado

@@ -80,10 +80,14 @@ internal fun ToriiLibraryHeader(
     allItems: List<LibraryItem>,
     onOpenManga: (Long) -> Unit,
     onResume: (LibraryManga) -> Unit,
+    pageItems: List<LibraryItem> = allItems,
+    otherTabs: List<Triple<String, Long, Int>> = emptyList(),
+    onOpenTab: (Int) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    val newChapters = allItems.sumOf { it.unreadCount }
-    val titlesWithNew = allItems.count { it.unreadCount > 0 }
+    // Counts the tab on screen; news in the other tabs are shown apart, with a shortcut
+    val newChapters = pageItems.sumOf { it.unreadCount }
+    val titlesWithNew = pageItems.count { it.unreadCount > 0 }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(horizontal = 20.dp),
@@ -114,6 +118,17 @@ internal fun ToriiLibraryHeader(
                 },
                 fontSize = 13.sp,
                 color = colors.onSurfaceVariant,
+            )
+        }
+        otherTabs.forEach { (name, count, page) ->
+            Text(
+                text = "+ $count ${if (count == 1L) "capítulo novo" else "capítulos novos"} em $name  ›",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.primary,
+                modifier = Modifier
+                    .padding(start = 41.dp, end = 20.dp, top = 2.dp)
+                    .clickable { onOpenTab(page) },
             )
         }
         val duplicates = remember(allItems) { duplicateIds(allItems).size }
