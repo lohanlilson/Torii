@@ -17,6 +17,14 @@ data class SyncState(
     val chapters: Map<String, SyncChapter> = emptyMap(),
     /** The user's profile (name and avatar); the newest edit wins. */
     val profile: SyncProfile? = null,
+    /** The shelf's tabs, in order; the newest edit wins, so a tab removed on one device goes from all. */
+    val tabs: SyncTabs? = null,
+)
+
+@Serializable
+data class SyncTabs(
+    val names: List<String> = emptyList(),
+    val at: Long = 0,
 )
 
 @Serializable
@@ -102,7 +110,16 @@ object SyncMerge {
                 else -> c.copy(at = now)
             }
         }
-        return SyncState(device = current.device, updatedAt = now, manga = manga, chapters = chapters, profile = current.profile)
+        // A new install's own tabs (at 0) never win over the ones the user arranged
+        val tabs = current.tabs?.let { now0 ->
+            val old = previous.tabs
+            when {
+                old == null -> now0.copy(at = if (previous.manga.isEmpty()) 0 else now)
+                old.names == now0.names -> old
+                else -> now0.copy(at = now)
+            }
+        } ?: previous.tabs
+        return SyncState(device = current.device, updatedAt = now, manga = manga, chapters = chapters, profile = current.profile, tabs = tabs)
     }
 
     /** Every item from whichever side changed it last. */
@@ -137,7 +154,8 @@ object SyncMerge {
                 }
             }
         }
+        val tabs = states.mapNotNull { it.tabs }.maxByOrNull { it.at }
         val profile = states.mapNotNull { it.profile }.maxByOrNull { it.at }
-        return SyncState(device = device, updatedAt = now, manga = manga, chapters = chapters, profile = profile)
+        return SyncState(device = device, updatedAt = now, manga = manga, chapters = chapters, profile = profile, tabs = tabs)
     }
 }

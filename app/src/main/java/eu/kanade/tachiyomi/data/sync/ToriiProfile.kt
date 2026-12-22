@@ -89,7 +89,7 @@ object ToriiProfile {
     fun adoptGoogle(context: Context, name: String?) {
         val now = get(context)
         if (now.at != 0L) return
-        store(context, name.orEmpty().ifBlank { now.name }, GOOGLE, System.currentTimeMillis())
+        store(context, name.orEmpty().ifBlank { now.name }, GOOGLE, 1L) // any edit made on a device wins over this
     }
 
     internal fun toSync(context: Context): SyncProfile? = get(context).let {

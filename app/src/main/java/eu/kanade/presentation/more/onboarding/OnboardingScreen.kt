@@ -27,16 +27,16 @@ import tachiyomi.presentation.core.screens.InfoScreen
 @Composable
 fun OnboardingScreen(
     onComplete: () -> Unit,
-    onRestoreBackup: () -> Unit,
+    onRestoreFile: (android.net.Uri) -> Unit,
+    onRestoreGoogle: (android.net.Uri) -> Unit,
 ) {
     val slideDistance = rememberSlideDistance()
 
     var currentStep by rememberSaveable { mutableIntStateOf(0) }
     val steps = remember {
         listOf(
-            StorageStep(),
             PermissionStep(),
-            GuidesStep(onRestoreBackup = onRestoreBackup),
+            GuidesStep(onRestoreFile = onRestoreFile, onRestoreGoogle = onRestoreGoogle),
         )
     }
     val isLastStep = currentStep == steps.lastIndex

@@ -143,6 +143,8 @@ interface AppGraph : ViewModelGraph {
     val updateChapter: tachiyomi.domain.chapter.interactor.UpdateChapter
     val setMangaCategories: tachiyomi.domain.category.interactor.SetMangaCategories
     val createCategoryWithName: tachiyomi.domain.category.interactor.CreateCategoryWithName
+    val deleteCategory: tachiyomi.domain.category.interactor.DeleteCategory
+    val categoryRepository: tachiyomi.domain.category.repository.CategoryRepository
     val toriiBackupExtras: eu.kanade.tachiyomi.data.backup.ToriiBackupExtras
 
     @DependencyGraph.Factory

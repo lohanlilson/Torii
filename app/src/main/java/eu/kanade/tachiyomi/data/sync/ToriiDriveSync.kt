@@ -12,9 +12,10 @@ import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
-import eu.kanade.tachiyomi.data.backup.restore.RestoreOptions
+import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreWorker
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.await
+import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -230,7 +231,14 @@ object ToriiDriveSync {
         for ((key, old) in previous.manga) {
             if (key !in manga && old.inLibrary && !old.pending) manga[key] = old.copy(inLibrary = false)
         }
-        return SyncState(device = deviceId(context), manga = manga, chapters = chapters, profile = ToriiProfile.toSync(context))
+        val tabs = SyncTabs(graph.getCategories.await().filterNot { it.isSystemCategory }.map { it.name })
+        return SyncState(
+            device = deviceId(context),
+            manga = manga,
+            chapters = chapters,
+            profile = ToriiProfile.toSync(context),
+            tabs = tabs,
+        )
     }
 
     /** Brings this phone to [merged]; what can't be done yet stays marked pending. */
@@ -280,6 +288,8 @@ object ToriiDriveSync {
             }
         }
 
+        merged.tabs?.takeIf { it.at > 0 && it.names != current.tabs?.names }?.let { applyTabs(graph, merged, current, it) }
+
         // Chapters, title by title
         val updates = mutableListOf<tachiyomi.domain.chapter.model.ChapterUpdate>()
         for ((mangaKey, entries) in merged.chapters.entries.groupBy { it.key.split("|", limit = 3).take(2).joinToString("|") }) {
@@ -317,11 +327,27 @@ object ToriiDriveSync {
         return merged.copy(manga = manga, chapters = chapters)
     }
 
+    /** Creates, removes and orders the shelf's tabs; one that still has titles in it stays. */
+    private suspend fun applyTabs(graph: AppGraph, merged: SyncState, current: SyncState, tabs: SyncTabs) {
+        val used = merged.manga.values.filter { it.inLibrary }.flatMapTo(HashSet()) { it.categories }
+        val before = graph.getCategories.await().filterNot { it.isSystemCategory }
+        tabs.names.filter { name -> before.none { it.name == name } }.forEach { graph.createCategoryWithName.await(it) }
+        before
+            .filter { it.name in current.tabs?.names.orEmpty() && it.name !in tabs.names && it.name !in used }
+            .forEach { graph.deleteCategory.await(it.id) }
+        val order = graph.getCategories.await().filterNot { it.isSystemCategory }
+            .sortedBy { c -> tabs.names.indexOf(c.name).let { if (it < 0) Int.MAX_VALUE else it } }
+        graph.categoryRepository.updateAllOrders(order.map { it.id })
+    }
+
     private val running = kotlinx.coroutines.sync.Mutex()
 
     /** One pass: what changed here and on the other devices, merged item by item by the time of each change. */
     suspend fun sync(context: Context): Boolean {
         if (!isOn(context)) return false
+        // Not in the middle of the first run or of a restore: a half-restored shelf would go out as the user's changes
+        if (!graph(context).basePreferences.shownOnboardingFlow.get()) return false
+        if (BackupRestoreWorker.isRunning(context.workManager)) return false
         // One pass at a time: two at once would send the day's backup twice
         if (!running.tryLock()) return false
         try {
@@ -346,6 +372,7 @@ object ToriiDriveSync {
         }
         val device = deviceId(context)
         val now = System.currentTimeMillis()
+        val fresh = !stateFile(context).exists()
         val previous = runCatching {
             json.decodeFromString(SyncState.serializer(), stateFile(context).readText())
         }.getOrDefault(SyncState(device = device))
@@ -357,7 +384,8 @@ object ToriiDriveSync {
         val seen = fingerprint(files, device)
         val dir = File(context.cacheDir, "torii_sync").apply { mkdirs() }
         val remotes = files
-            .filter { it.name.startsWith("torii-state-") && it.name != "torii-state-$device.json.gz" }
+            // Reinstalled: this phone's own old copy counts too
+            .filter { it.name.startsWith("torii-state-") && (fresh || it.name != "torii-state-$device.json.gz") }
             .mapNotNull { file ->
                 runCatching {
                     val tmp = File(dir, "state.gz")
@@ -382,7 +410,8 @@ object ToriiDriveSync {
         }
         prefs.edit { putString("seen", seen) }
 
-        dailyBackup(context, token, files, device, dir)
+        // Never an empty backup from a phone just set up
+        if (!fresh && current.manga.values.any { it.inLibrary }) dailyBackup(context, token, files, device, dir)
         prefs.edit { putLong("last", System.currentTimeMillis()) }
         ToriiProfile.refresh(context)
         return true
@@ -443,7 +472,13 @@ object ToriiDriveSync {
         call(context, token, Request.Builder().url("$API/files/$id").delete())
     }
 
-    data class DriveBackup(val id: String, val name: String, val date: String, val device: String, val modified: Long)
+    data class DriveBackup(val id: String, val name: String, val date: String, val device: String, val modified: Long) {
+        fun label(): String {
+            val time = java.text.SimpleDateFormat("dd/MM/yyyy 'às' HH:mm", java.util.Locale("pt", "BR"))
+                .format(java.util.Date(modified))
+            return "$time · ${if (device.startsWith("android")) "celular" else "computador"}"
+        }
+    }
 
     /** The backups kept in the Drive, newest first. */
     suspend fun backups(context: Context): List<DriveBackup> {

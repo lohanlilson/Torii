@@ -29,9 +29,14 @@ class ToriiDefaultCategoriesMigration(
         val done = preferenceStore.getBoolean(Preference.appStateKey("torii_default_categories"), false)
         if (done.get()) return@withContext true
         if (categoryRepository.getAll().none { !it.isSystemCategory }) {
-            listOf("Lendo", "Favoritos", "Concluídos").forEach { createCategoryWithName.await(it) }
+            NAMES.forEach { createCategoryWithName.await(it) }
         }
         done.set(true)
         true
+    }
+
+    companion object {
+        /** The tabs a new install starts with. */
+        val NAMES = listOf("Lendo", "Favoritos", "Concluídos")
     }
 }

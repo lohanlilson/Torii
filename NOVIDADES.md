@@ -1,5 +1,13 @@
 # Novidades do Torii
 
+## 3.18.0
+- Primeira abertura mais simples: o Torii cria a própria pasta, sem pedir para escolher uma
+- Dá para entrar com o Google e restaurar o backup já na primeira abertura, ou escolher um arquivo direto
+- Restaurar não traz mais de volta abas que você tinha removido, como Favoritos
+- Abas da Estante sincronizadas: aba criada, removida ou reordenada no celular fica igual nos outros aparelhos
+- Reinstalou? Ao entrar com o Google, a estante que já estava sincronizada volta, e um aparelho recém-instalado não envia mais backup vazio
+- O nome e o avatar que você escolheu não são mais trocados pelos do Google ao entrar em um aparelho novo
+
 ## 3.17.0
 - Fonte que bloqueia a leitura (captcha, cliques extras): o Torii testa se o capítulo realmente abre e, se não abrir, passa a obra para uma fonte juntada que libere e baixa o capítulo de lá
 - A troca para a fonte mais adiantada agora só acontece se essa fonte deixar ler; se ela também bloquear, tenta a próxima, e se nenhuma liberar, nada muda
