@@ -52,7 +52,6 @@ fun MoreScreen(
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
     onClickStats: () -> Unit,
-    onClickDataAndStorage: () -> Unit,
     onClickSettings: () -> Unit,
     onClickSupport: () -> Unit,
     onClickAbout: () -> Unit,
@@ -89,7 +88,7 @@ fun MoreScreen(
                 )
             }
 
-            item { PreferenceGroupHeader("Biblioteca") }
+            item { PreferenceGroupHeader("Estante") }
 
             item {
                 val downloadQueueState = downloadQueueStateProvider()
@@ -148,13 +147,6 @@ fun MoreScreen(
                     title = stringResource(MR.strings.label_stats),
                     icon = ToriiIcons.Chart,
                     onPreferenceClick = onClickStats,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.label_data_storage),
-                    icon = ToriiIcons.Box,
-                    onPreferenceClick = onClickDataAndStorage,
                 )
             }
 

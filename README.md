@@ -10,7 +10,7 @@ Baixe o `Torii.apk` da versão mais nova: [download direto](https://github.com/l
 
 ## O que o Torii tem
 
-- Menu próprio com Estante, Novidades, Explorar e Você
+- Menu próprio com Estante, Atualizações, Navegar e Você
 - +18 desligado por padrão (extensões mistas aparecem)
 - Aba "Para você" com sugestões baseadas no que você lê
 - Visual próprio de inspiração japonesa (papel washi no claro, nanquim no escuro, destaques em carmim)
@@ -21,7 +21,7 @@ Baixe o `Torii.apk` da versão mais nova: [download direto](https://github.com/l
 - Avisa e baixa as versões novas pelo próprio app
 - Rastreamento com AniList, MyAnimeList e MangaUpdates
 - Sem telemetria
-- Para trazer sua biblioteca de outro leitor compatível, faça um backup nele e restaure no Torii
+- Para trazer sua estante de outro leitor compatível, faça um backup nele e restaure no Torii
 
 Dúvidas de uso: veja a [Ajuda](AJUDA.md).
 

@@ -1,5 +1,9 @@
 # Novidades do Torii
 
+## 3.18.1
+- Os textos do app e a ajuda agora usam os mesmos nomes das abas: Estante, Navegar e Você
+- Dados e armazenamento fica só em Configurações
+
 ## 3.18.0
 - Primeira abertura mais simples: o Torii cria a própria pasta, sem pedir para escolher uma
 - Dá para entrar com o Google e restaurar o backup já na primeira abertura, ou escolher um arquivo direto

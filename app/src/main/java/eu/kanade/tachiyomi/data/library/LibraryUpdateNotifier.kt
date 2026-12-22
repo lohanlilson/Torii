@@ -391,7 +391,7 @@ class LibraryUpdateNotifier(
 
     companion object {
         const val HELP_WARNING_URL =
-            "https://github.com/lohanlilson/Torii/blob/main/AJUDA.md#atualizar-a-biblioteca"
+            "https://github.com/lohanlilson/Torii/blob/main/AJUDA.md#atualizar-a-estante"
     }
 }
 

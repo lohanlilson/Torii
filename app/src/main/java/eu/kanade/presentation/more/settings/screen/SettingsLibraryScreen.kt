@@ -71,7 +71,7 @@ object SettingsLibraryScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = sourcePreferences.autoJoinSources,
                     title = "Juntar fontes sozinho",
-                    subtitle = "Procura cada obra da biblioteca em todas as fontes e junta com as 3 mais " +
+                    subtitle = "Procura cada obra da estante em todas as fontes e junta com as 3 mais " +
                         "atualizadas (ou quantas tiver). Obras já juntadas por você ficam como estão",
                     onValueChanged = { enabled ->
                         if (enabled) {
@@ -87,7 +87,7 @@ object SettingsLibraryScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = sourcePreferences.autoSwitchAhead,
                     title = "Trocar para a fonte mais avançada",
-                    subtitle = "Ao atualizar a biblioteca, se uma fonte junta tiver capítulo novo, a obra passa " +
+                    subtitle = "Ao atualizar a estante, se uma fonte junta tiver capítulo novo, a obra passa " +
                         "para ela e os capítulos novos já baixam",
                 ),
             ),
