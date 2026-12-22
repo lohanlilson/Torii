@@ -4,18 +4,20 @@ Respostas rápidas para as dúvidas mais comuns. Não achou o que precisa? Abra 
 
 ## Primeiros passos
 
-1. Na primeira abertura, escolha uma pasta do celular para o Torii guardar backups e capítulos baixados.
+1. Na primeira abertura, o Torii cria a própria pasta para backups e capítulos baixados. Se você já usa o Torii, entre com o Google ali mesmo para restaurar tudo.
 2. O repositório de extensões Keiyoushi já vem instalado. Vá em **Explorar → Extensões** e instale as fontes que você usa (o app mostra só as fontes em português do Brasil).
 3. Abra uma fonte em **Explorar → Fontes**, procure um título e toque em **Adicionar à biblioteca**.
 4. Vindo de outro leitor de mangás? Faça um backup nele e restaure no Torii em **Você → Backup e restauração**.
 
 ## Armazenamento
 
-O Torii guarda tudo na pasta escolhida na primeira abertura: os backups automáticos (pasta `autobackup`), os capítulos baixados (`downloads`) e a fonte local (`local`).
+O Torii guarda tudo na pasta dele, `Android/media/<app>/Torii` (ou na que você escolher nas configurações): os backups automáticos (pasta `autobackup`), os capítulos baixados (`downloads`) e a fonte local (`local`).
 
 Para trocar a pasta: **Mais → Configurações → Dados e armazenamento → Local de armazenamento**. Os arquivos da pasta antiga não são movidos sozinhos; copie as pastas para o novo local se quiser mantê-los.
 
-Se o Android apagar a permissão da pasta (acontece ao limpar dados ou trocar de celular), escolha a pasta de novo no mesmo menu.
+A pasta criada pelo Torii é apagada pelo Android se você desinstalar o app. Para manter os downloads, escolha outra pasta nas configurações; a conta Google guarda a estante e os backups.
+
+Se você escolheu outra pasta e o Android apagar a permissão dela (acontece ao limpar dados ou trocar de celular), escolha a pasta de novo no mesmo menu.
 
 ## Fonte local
 
