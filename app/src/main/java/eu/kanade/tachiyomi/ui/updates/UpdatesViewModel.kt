@@ -55,6 +55,8 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChapter
 import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
+import tachiyomi.domain.chapter.service.ChapterRecognition
+import kotlinx.datetime.LocalDate
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.applyFilter
@@ -185,6 +187,7 @@ class UpdatesViewModel(
         updates
             .toUpdateItems()
             .applyFilters(itemPreferences)
+            .groupedByTitle()
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope + subscriberGate, SharingStarted.Eagerly, null)
@@ -215,6 +218,14 @@ class UpdatesViewModel(
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope + subscriberGate, subscriberGate.whileSubscribed(5.seconds), State())
+
+    /** Torii: within each day, the chapters of a title come together, newest number first. */
+    private fun List<UpdatesItem>.groupedByTitle(): List<UpdatesItem> =
+        groupBy { it.update.dateFetch.toLocalDate() to it.update.mangaId }
+            .values
+            .flatMap { group -> if (group.size == 1) group else group.sortedByDescending { it.number } }
+
+    private val numbers = java.util.concurrent.ConcurrentHashMap<Long, Double>()
 
     private fun List<UpdatesItem>.applyFilters(
         preferences: ItemPreferences,
@@ -251,6 +262,9 @@ class UpdatesViewModel(
                 }
                 UpdatesItem(
                     update = update,
+                    number = numbers.getOrPut(update.chapterId) {
+                        ChapterRecognition.parseChapterNumber(update.mangaTitle, update.chapterName)
+                    },
                     downloadStateProvider = { downloadState },
                     downloadProgressProvider = { downloadProgress[update.chapterId] ?: 0 },
                 )
@@ -505,18 +519,24 @@ class UpdatesViewModel(
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
 
-        fun getUiModel(): List<UpdatesUiModel> {
-            return items
-                .map { UpdatesUiModel.Item(it) }
-                .insertSeparators { before, after ->
-                    val beforeDate = before?.item?.update?.dateFetch?.toLocalDate()
-                    val afterDate = after?.item?.update?.dateFetch?.toLocalDate()
-                    when {
-                        beforeDate != afterDate && afterDate != null -> UpdatesUiModel.Header(afterDate)
-                        // Return null to avoid adding a separator between two items.
-                        else -> null
-                    }
+        /** Torii: one line for each title of the day; [expanded] holds the keys of the open ones. */
+        fun getUiModel(expanded: Collection<String>): List<UpdatesUiModel> = buildList {
+            var lastDate: LocalDate? = null
+            items.groupBy { it.update.dateFetch.toLocalDate() to it.update.mangaId }.forEach { (day, group) ->
+                val (date, mangaId) = day
+                if (date != lastDate) {
+                    add(UpdatesUiModel.Header(date))
+                    lastDate = date
                 }
+                if (group.size == 1) {
+                    add(UpdatesUiModel.Item(group.first()))
+                } else {
+                    val key = "$date-$mangaId"
+                    val open = key in expanded
+                    add(UpdatesUiModel.Group(key, group, open))
+                    if (open) group.forEach { add(UpdatesUiModel.Item(it, nested = true)) }
+                }
+            }
         }
     }
 
@@ -542,6 +562,7 @@ private fun TriState.toBooleanOrNull(): Boolean? {
 @Immutable
 data class UpdatesItem(
     val update: UpdatesWithRelations,
+    val number: Double,
     val downloadStateProvider: () -> Download.State,
     val downloadProgressProvider: () -> Int,
     val selected: Boolean = false,

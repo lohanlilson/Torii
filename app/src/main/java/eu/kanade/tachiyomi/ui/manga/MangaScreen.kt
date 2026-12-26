@@ -168,7 +168,7 @@ class MangaScreen(
         }
         val nextExtra = joined.extras.lastOrNull { !it.chapter.read }.takeIf { nextOwn == null }
         val openExtra: (ExtraChapter) -> Unit = {
-            context.startActivity(ReaderActivity.newIntent(context, it.manga.id, it.chapter.id))
+            context.startActivity(ReaderActivity.newIntent(context, successState.manga.id, it.chapter.id))
         }
 
         val toriiExtras = ToriiMangaExtras(

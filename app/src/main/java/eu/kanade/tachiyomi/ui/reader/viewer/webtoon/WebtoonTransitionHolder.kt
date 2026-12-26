@@ -64,12 +64,8 @@ class WebtoonTransitionHolder(
      * Binds the given [transition] with this view holder, subscribing to its state.
      */
     fun bind(transition: ChapterTransition) {
-        transitionView.bind(
-            transition,
-            viewer.downloadManager,
-            viewer.activity.viewModel.manga,
-            viewer.activity.viewModel.source,
-        )
+        val (manga, source, sourceName) = viewer.activity.viewModel.transitionOwner(transition.to?.chapter)
+        transitionView.bind(transition, viewer.downloadManager, manga, source, sourceName)
 
         transition.to?.let { observeStatus(it, transition) }
     }

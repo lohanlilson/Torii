@@ -1,5 +1,10 @@
 # Novidades do Torii
 
+## 3.20.0
+- O leitor segue sozinho para a fonte juntada: quando os capítulos desta fonte acabam, o próximo vem da fonte que está à frente, com o nome dela
+- Atualizações agrupadas: uma linha por obra no dia, como "56 capítulos novos · 171 a 226". Toque para ver os capítulos
+- O cabeçalho da Estante some ao rolar e volta ao subir, para caberem mais capas
+
 ## 3.19.0
 - Página da obra reorganizada: botão Continuar no topo com o número do capítulo, e as fontes em uma linha com "Gerenciar"
 - Uma lista só de capítulos: os das fontes juntadas entram junto com os outros, com o nome da fonte, e dá para baixar e marcar como lido

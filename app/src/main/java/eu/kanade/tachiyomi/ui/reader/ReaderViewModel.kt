@@ -35,6 +35,9 @@ import eu.kanade.tachiyomi.data.saver.Image
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
 import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.ui.manga.ToriiJoinedLoader
+import eu.kanade.tachiyomi.util.system.toast
+import java.util.concurrent.ConcurrentHashMap
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
@@ -219,8 +222,42 @@ class ReaderViewModel(
      */
     private lateinit var chapterList: List<ReaderChapter>
 
+    /** Torii: the manga and source of the joined sources' chapters in the list, by manga id. */
+    private val joinedOwners = ConcurrentHashMap<Long, Pair<Manga, Source>>()
+
+    /** Torii: whose downloads [chapter] is looked for in, and its source's name when it isn't the one being read. */
+    fun transitionOwner(chapter: Chapter?): Triple<Manga?, Source?, String?> {
+        if (manga == null || source == null || chapter == null) return Triple(manga, source, null)
+        val (owner, ownerSource) = ownerOf(chapter)
+        val current = getCurrentChapter()?.chapter?.mangaId
+        return Triple(owner, ownerSource, ownerSource.name.takeIf { current != null && current != chapter.mangaId })
+    }
+
+    private fun ownerOf(chapter: Chapter): Pair<Manga, Source> =
+        joinedOwners[chapter.mangaId] ?: (state.value.manga!! to state.value.source!!)
+
+    /**
+     * Torii: the chapters the joined sources have ahead of this one, in reading order, so the reader goes on to them
+     * when this source ends.
+     */
+    private suspend fun loadJoinedChapters(manga: Manga): List<Chapter> {
+        val extras = ToriiJoinedLoader.load(context, manga.id, refreshRemote = false).extras.asReversed()
+        extras.map { it.manga }.distinctBy { it.id }.forEach {
+            joinedOwners[it.id] = it to sourceManager.getOrStub(it.source)
+        }
+        return extras.map { it.chapter }.filter { chapter ->
+            if (chapter.id == chapterId) return@filter true
+            if (readerPreferences.skipRead.get() && chapter.read) return@filter false
+            if (!basePreferences.downloadedOnly.get()) return@filter true
+            val (owner, _) = ownerOf(chapter)
+            downloadManager.isChapterDownloaded(chapter.name, chapter.scanlator, chapter.url, owner.title, owner.source)
+        }
+    }
+
     private suspend fun loadChapterList(): List<ReaderChapter> {
         val manga = manga!!
+        val joinedChapters = loadJoinedChapters(manga)
+        val startsInJoined = joinedChapters.any { it.id == chapterId }
         val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
             .let { filtered ->
                 if (filtered.any { it.id == chapterId }) {
@@ -230,7 +267,7 @@ class ReaderViewModel(
                 }
             }
 
-        val selectedChapter = chapters.find { it.id == chapterId }
+        val selectedChapter = (chapters + joinedChapters).find { it.id == chapterId }
             ?: error("Requested chapter of id $chapterId not found in chapter list")
 
         val chaptersForReader = when {
@@ -268,7 +305,7 @@ class ReaderViewModel(
                     }
                 }
 
-                if (filteredChapters.any { it.id == chapterId }) {
+                if (startsInJoined || filteredChapters.any { it.id == chapterId }) {
                     filteredChapters
                 } else {
                     filteredChapters + listOf(selectedChapter)
@@ -293,6 +330,7 @@ class ReaderViewModel(
                     this
                 }
             }
+            .plus(joinedChapters)
             .map(::ReaderChapter)
     }
 
@@ -360,8 +398,7 @@ class ReaderViewModel(
                     chapterCache,
                     appScope,
                     ::canLoadAhead,
-                    manga,
-                    source,
+                    { ownerOf(it.chapter) },
                 )
 
                 chapterList = loadChapterList()
@@ -395,6 +432,11 @@ class ReaderViewModel(
 
         withContext(Dispatchers.Main) {
             val toDownload = cancelQueuedDownloads(newChapters.currChapter)
+            // Torii: the reading went on to another source
+            val before = state.value.currentChapter?.chapter
+            if (before != null && before.mangaId != chapter.chapter.mangaId) {
+                context.toast("Lendo em ${ownerOf(chapter.chapter).second.name}")
+            }
             mutableState.update {
                 // Add new references first to avoid unnecessary recycling
                 newChapters.ref()
@@ -495,9 +537,9 @@ class ReaderViewModel(
         }
 
         if (chapter.pageLoader?.isLocal == false) {
-            val manga = manga ?: return
+            if (manga == null) return
             val dbChapter = chapter.chapter
-            val source = state.value.source ?: return
+            val (manga, source) = ownerOf(dbChapter)
             val isDownloaded = downloadManager.isChapterDownloadedOnDisk(
                 dbChapter.name,
                 dbChapter.scanlator,
@@ -572,14 +614,28 @@ class ReaderViewModel(
         val nextChapter = state.value.viewerChapters?.nextChapter?.chapter ?: return
 
         viewModelScope.launch(Dispatchers.IO) {
+            val (nextOwner, _) = ownerOf(nextChapter)
             val isNextChapterDownloaded = downloadManager.isChapterDownloaded(
                 nextChapter.name,
                 nextChapter.scanlator,
                 nextChapter.url,
-                manga.title,
-                manga.source,
+                nextOwner.title,
+                nextOwner.source,
             )
             if (!isNextChapterDownloaded) return@launch
+
+            // Torii: already in the joined sources' chapters, each downloads from its own
+            if (nextChapter.mangaId != manga.id) {
+                chapterList.map { it.chapter }
+                    .dropWhile { it.id != nextChapter.id }
+                    .drop(1)
+                    .filter { !it.read }
+                    .take(downloadAheadAmount)
+                    .groupBy { it.mangaId }
+                    .values
+                    .forEach { downloadManager.downloadChapters(ownerOf(it.first()).first, it) }
+                return@launch
+            }
 
             val chaptersToDownload = getNextChapters.await(manga.id, nextChapter.id).run {
                 if (readerPreferences.skipDupe.get()) {
@@ -781,7 +837,7 @@ class ReaderViewModel(
         return state.value.currentChapter
     }
 
-    fun getSource() = state.value.source as? HttpSource
+    fun getSource() = (getCurrentChapter()?.let { ownerOf(it.chapter).second } ?: state.value.source) as? HttpSource
 
     fun getChapterUrl(): String? {
         val sChapter = getCurrentChapter()?.chapter?.toSChapter() ?: return null
@@ -1089,8 +1145,10 @@ class ReaderViewModel(
      * manager handles persisting them across process deaths.
      */
     private suspend fun enqueueDeleteChapters(chapters: List<Chapter>) {
-        val manga = manga ?: return
-        downloadManager.enqueueChaptersToDelete(chapters, manga)
+        if (manga == null) return
+        chapters.groupBy { it.mangaId }.values.forEach {
+            downloadManager.enqueueChaptersToDelete(it, ownerOf(it.first()).first)
+        }
     }
 
     /**

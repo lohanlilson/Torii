@@ -31,8 +31,8 @@ class ChapterLoader(
     private val chapterCache: ChapterCache,
     private val appScope: CoroutineScope,
     private val canLoadAhead: () -> Boolean,
-    private val manga: Manga,
-    private val source: Source,
+    /** Torii: the manga and source a chapter belongs to; the joined sources' chapters have their own. */
+    private val ownerOf: (ReaderChapter) -> Pair<Manga, Source>,
 ) {
 
     /**
@@ -84,6 +84,7 @@ class ChapterLoader(
      */
     private suspend fun getPageLoader(chapter: ReaderChapter): PageLoader {
         val dbChapter = chapter.chapter
+        val (manga, source) = ownerOf(chapter)
         val isDownloaded = downloadManager.isChapterDownloadedOnDisk(
             dbChapter.name,
             dbChapter.scanlator,

@@ -29,11 +29,18 @@ class ReaderTransitionView @JvmOverloads constructor(context: Context, attrs: At
         layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
     }
 
-    fun bind(transition: ChapterTransition, downloadManager: DownloadManager, manga: Manga?, source: Source?) {
+    fun bind(
+        transition: ChapterTransition,
+        downloadManager: DownloadManager,
+        manga: Manga?,
+        source: Source?,
+        goingToSource: String?,
+    ) {
         data = if (manga != null && source != null) {
             val goingToChapter = transition.to?.chapter.takeUnless { manga.isLocal() }
             Data(
                 transition = transition,
+                goingToSource = goingToSource,
                 currChapterDownloaded = transition.from.pageLoader?.isLocal == true,
                 goingToChapterDownloaded = manga.isLocal() ||
                     goingToChapter?.let {
@@ -75,6 +82,7 @@ class ReaderTransitionView @JvmOverloads constructor(context: Context, attrs: At
                 ) {
                     ChapterTransition(
                         transition = it.transition,
+                        goingToSource = it.goingToSource,
                         currChapterDownloaded = it.currChapterDownloaded,
                         goingToChapterDownloaded = goingToChapterDownloaded,
                     )
@@ -85,6 +93,7 @@ class ReaderTransitionView @JvmOverloads constructor(context: Context, attrs: At
 
     private data class Data(
         val transition: ChapterTransition,
+        val goingToSource: String?,
         val currChapterDownloaded: Boolean,
         val goingToChapterDownloaded: Boolean,
         val isGoingToChapterOnDisk: (suspend () -> Boolean)?,

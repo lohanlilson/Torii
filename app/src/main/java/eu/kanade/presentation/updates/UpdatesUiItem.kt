@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
+import eu.kanade.presentation.manga.formatNumber
 import eu.kanade.presentation.manga.components.ChapterDownloadIndicator
 import eu.kanade.presentation.manga.components.DotSeparatorText
 import eu.kanade.presentation.manga.components.MangaCover
@@ -96,6 +99,7 @@ internal fun UpdatesLastUpdatedHeader(
 
 internal fun LazyListScope.updatesUiItems(
     uiModels: List<UpdatesUiModel>,
+    onToggleGroup: (String) -> Unit,
     selectionMode: Boolean,
     onUpdateSelected: (UpdatesItem, Boolean, Boolean) -> Unit,
     onClickCover: (UpdatesItem) -> Unit,
@@ -107,12 +111,14 @@ internal fun LazyListScope.updatesUiItems(
         contentType = {
             when (it) {
                 is UpdatesUiModel.Header -> "header"
-                is UpdatesUiModel.Item -> "item"
+                is UpdatesUiModel.Item -> if (it.nested) "nested" else "item"
+                is UpdatesUiModel.Group -> "group"
             }
         },
         key = {
             when (it) {
                 is UpdatesUiModel.Header -> "updatesHeader-${it.hashCode()}"
+                is UpdatesUiModel.Group -> "updatesGroup-${it.key}"
                 is UpdatesUiModel.Item -> "updates-${it.item.update.mangaId}-${it.item.update.chapterId}"
             }
         },
@@ -148,9 +154,24 @@ internal fun LazyListScope.updatesUiItems(
                     )
                 }
             }
+            is UpdatesUiModel.Group -> {
+                val selected = item.items.all { it.selected }
+                // One by one, so the selection stays the same as picking them by hand
+                val toggleAll = { item.items.forEach { onUpdateSelected(it, !selected, false) } }
+                UpdatesGroupItem(
+                    modifier = Modifier.animateItem(),
+                    group = item,
+                    selected = selected,
+                    onClick = { if (selectionMode) toggleAll() else onToggleGroup(item.key) },
+                    onLongClick = toggleAll,
+                    onToggle = { onToggleGroup(item.key) },
+                    onClickCover = { onClickCover(item.items.first()) }.takeIf { !selectionMode },
+                )
+            }
             is UpdatesUiModel.Item -> {
                 val updatesItem = item.item
                 UpdatesUiItem(
+                    nested = item.nested,
                     modifier = Modifier.animateItem(),
                     update = updatesItem.update,
                     selected = updatesItem.selected,
@@ -196,6 +217,8 @@ private fun UpdatesUiItem(
     downloadStateProvider: () -> Download.State,
     downloadProgressProvider: () -> Int,
     modifier: Modifier = Modifier,
+    // Torii: under its title's line, so without the cover and the title
+    nested: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val textAlpha = if (update.read) DISABLED_ALPHA else 1f
@@ -214,32 +237,36 @@ private fun UpdatesUiItem(
             .drawBehind {
                 drawLine(ruleColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
             }
-            .height(76.dp)
-            .padding(start = 20.dp, end = 12.dp),
+            .height(if (nested) 52.dp else 76.dp)
+            .padding(start = if (nested) 60.dp else 20.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MangaCover.Book(
-            modifier = Modifier
-                .padding(vertical = 8.dp)
-                .fillMaxHeight(),
-            data = update.coverData,
-            onClick = onClickCover,
-        )
+        if (!nested) {
+            MangaCover.Book(
+                modifier = Modifier
+                    .padding(vertical = 8.dp)
+                    .fillMaxHeight(),
+                data = update.coverData,
+                onClick = onClickCover,
+            )
+        }
 
         Column(
             modifier = Modifier
                 .padding(horizontal = MaterialTheme.padding.medium)
                 .weight(1f),
         ) {
-            Text(
-                text = update.mangaTitle,
-                maxLines = 1,
-                fontFamily = ToriiDisplayFont,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.sp,
-                color = LocalContentColor.current.copy(alpha = textAlpha),
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (!nested) {
+                Text(
+                    text = update.mangaTitle,
+                    maxLines = 1,
+                    fontFamily = ToriiDisplayFont,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
+                    color = LocalContentColor.current.copy(alpha = textAlpha),
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 var textHeight by remember { mutableIntStateOf(0) }
@@ -301,5 +328,89 @@ private fun UpdatesUiItem(
             downloadProgressProvider = downloadProgressProvider,
             onClick = { onDownloadChapter?.invoke(it) },
         )
+    }
+}
+
+/** Torii: a title's new chapters of the day in one line: "56 capítulos novos · 171 a 226". */
+@Composable
+private fun UpdatesGroupItem(
+    group: UpdatesUiModel.Group,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggle: () -> Unit,
+    onClickCover: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val colors = MaterialTheme.colorScheme
+    val update = group.items.first().update
+    val unread = group.items.count { !it.update.read }
+    val range = remember(group.items) {
+        val known = group.items.map { it.number }.filter { it >= 0 }
+        val low = known.minOrNull()
+        val high = known.maxOrNull()
+        if (low == null || high == null || low == high) null else "${formatNumber(low)} a ${formatNumber(high)}"
+    }
+    val count = when (unread) {
+        0 -> "${group.items.size} capítulos lidos"
+        1 -> "1 capítulo novo"
+        else -> "$unread capítulos novos"
+    }
+    Row(
+        modifier = modifier
+            .selectedBackground(selected)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    onLongClick()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
+            )
+            .drawBehind {
+                drawLine(colors.outlineVariant, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            }
+            .height(76.dp)
+            .padding(start = 20.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MangaCover.Book(
+            modifier = Modifier
+                .padding(vertical = 8.dp)
+                .fillMaxHeight(),
+            data = update.coverData,
+            onClick = onClickCover,
+        )
+        Column(
+            modifier = Modifier
+                .padding(horizontal = MaterialTheme.padding.medium)
+                .weight(1f),
+        ) {
+            Text(
+                text = update.mangaTitle,
+                maxLines = 1,
+                fontFamily = ToriiDisplayFont,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 15.sp,
+                color = LocalContentColor.current.copy(alpha = if (unread == 0) DISABLED_ALPHA else 1f),
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = listOfNotNull(count, range).joinToString(" · "),
+                maxLines = 1,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (unread == 0) FontWeight.Normal else FontWeight.Bold,
+                color = if (unread == 0) colors.onSurfaceVariant else colors.primary,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = onToggle) {
+            Icon(
+                imageVector = ToriiIcons.Chevron,
+                contentDescription = if (group.expanded) "Fechar capítulos" else "Ver capítulos",
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(18.dp).rotate(if (group.expanded) 270f else 90f),
+            )
+        }
     }
 }

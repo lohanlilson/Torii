@@ -1,5 +1,14 @@
 package eu.kanade.presentation.library.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,6 +17,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,14 +58,17 @@ fun LibraryContent(
     getItemsForCategory: (Category) -> List<LibraryItem>,
     onResumeManga: (LibraryManga) -> Unit = {},
 ) {
+    // Torii: the header slides away as the shelf scrolls and is back on the way up
+    val header = remember { CollapsingHeader() }
     Column(
-        modifier = Modifier.padding(
+        modifier = Modifier.nestedScroll(header).padding(
             top = contentPadding.calculateTopPadding(),
             start = contentPadding.calculateStartPadding(LocalLayoutDirection.current),
             end = contentPadding.calculateEndPadding(LocalLayoutDirection.current),
         ),
     ) {
         val pagerState = rememberPagerState(currentPage) { categories.size }
+        LaunchedEffect(pagerState.currentPage) { header.show() }
 
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
@@ -78,14 +91,18 @@ fun LibraryContent(
                     }
                 }
             }
-            ToriiLibraryHeader(
-                allItems = allItems,
-                onOpenManga = onClickManga,
-                onResume = onResumeManga,
-                pageItems = pageItems,
-                otherTabs = otherTabs,
-                onOpenTab = { scope.launch { pagerState.animateScrollToPage(it) } },
-            )
+            Box(modifier = Modifier.clipToBounds().collapsing(header)) {
+                // Gone while searching or selecting: then the scroll belongs only to the list
+                DisposableEffect(Unit) { onDispose { header.clear() } }
+                ToriiLibraryHeader(
+                    allItems = allItems,
+                    onOpenManga = onClickManga,
+                    onResume = onResumeManga,
+                    pageItems = pageItems,
+                    otherTabs = otherTabs,
+                    onOpenTab = { scope.launch { pagerState.animateScrollToPage(it) } },
+                )
+            }
         }
 
         val showRail = showPageTabs && categories.isNotEmpty() &&
@@ -150,4 +167,32 @@ fun LibraryContent(
             onChangeCurrentPage(pagerState.currentPage)
         }
     }
+}
+
+/** Torii: how much of the shelf's header is out of sight, moved by the scroll before the list takes it. */
+private class CollapsingHeader : NestedScrollConnection {
+    var height = 0
+    var offset by mutableFloatStateOf(0f)
+
+    fun show() {
+        offset = 0f
+    }
+
+    fun clear() {
+        height = 0
+        offset = 0f
+    }
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        val before = offset
+        offset = (before + available.y).coerceIn(-height.toFloat(), 0f)
+        return Offset(0f, offset - before)
+    }
+}
+
+private fun Modifier.collapsing(header: CollapsingHeader) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    header.height = placeable.height
+    val shift = header.offset.roundToInt()
+    layout(placeable.width, (placeable.height + shift).coerceAtLeast(0)) { placeable.place(0, shift) }
 }

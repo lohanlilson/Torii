@@ -48,9 +48,12 @@ fun ChapterTransition(
     transition: ChapterTransition,
     currChapterDownloaded: Boolean,
     goingToChapterDownloaded: Boolean,
+    // Torii: set when the reading goes on to another source
+    goingToSource: String? = null,
 ) {
     val currChapter = transition.from.chapter
     val goingToChapter = transition.to?.chapter
+        ?.let { if (goingToSource == null) it else it.copy(scanlator = goingToSource) }
 
     ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
         when (transition) {

@@ -62,12 +62,8 @@ class PagerTransitionHolder(
         addView(transitionView)
         addView(pagesContainer)
 
-        transitionView.bind(
-            transition,
-            viewer.downloadManager,
-            viewer.activity.viewModel.manga,
-            viewer.activity.viewModel.source,
-        )
+        val (manga, source, sourceName) = viewer.activity.viewModel.transitionOwner(transition.to?.chapter)
+        transitionView.bind(transition, viewer.downloadManager, manga, source, sourceName)
 
         transition.to?.let(::observeStatus)
     }
