@@ -25,6 +25,15 @@ class ToriiDefaultStoreMigration(
     override val version: Float = Migration.ALWAYS
 
     override suspend fun invoke(migrationContext: MigrationContext): Boolean = withContext(Dispatchers.IO) {
+        // The repository left its old address (index.min.json / repo.json): whoever has that one moves to the new
+        val old = repository.getAll().filter {
+            it.indexUrl.contains("keiyoushi/extensions") &&
+                (it.indexUrl.endsWith("/repo.json") || it.indexUrl.endsWith("/index.min.json"))
+        }
+        if (old.isNotEmpty()) {
+            repository.insert(DEFAULT_STORE_URL).onSuccess { old.forEach { repository.remove(it.indexUrl) } }
+        }
+
         val added = preferenceStore.getBoolean(Preference.appStateKey("torii_default_store_added"), false)
         if (added.get()) return@withContext true
         if (repository.getAll().any { it.indexUrl.contains("keiyoushi") }) {
@@ -36,6 +45,6 @@ class ToriiDefaultStoreMigration(
     }
 
     companion object {
-        const val DEFAULT_STORE_URL = "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.min.json"
+        const val DEFAULT_STORE_URL = "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.pb"
     }
 }

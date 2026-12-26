@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.library
 
+import eu.kanade.domain.source.ToriiRemovedSources
 import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
@@ -72,7 +73,7 @@ class ToriiAutoJoinWorker(context: Context, params: WorkerParameters) : Coroutin
         val languages = prefs.enabledLanguages.get()
         val disabled = prefs.disabledSources.get()
         val sources = graph.sourceManager.getOnlineSources()
-            .filter { it is CatalogueSource && it.lang in languages && "${it.id}" !in disabled }
+            .filter { it is CatalogueSource && it.lang in languages && "${it.id}" !in disabled && it.id !in ToriiRemovedSources }
         if (sources.isEmpty()) return
 
         val engine = SmartSourceSearchEngine(null)

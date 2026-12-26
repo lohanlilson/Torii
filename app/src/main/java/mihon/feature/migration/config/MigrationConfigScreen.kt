@@ -1,5 +1,6 @@
 package mihon.feature.migration.config
 
+import eu.kanade.domain.source.ToriiRemovedSources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -353,7 +354,7 @@ class MigrationConfigScreen(private val mangaIds: Collection<Long>) : Screen() {
             val sources = sourceManager.getAll()
                 .asSequence()
                 .filterIsInstance<HttpSource>()
-                .filter { it.lang in languages }
+                .filter { it.lang in languages && it.id !in ToriiRemovedSources }
                 .map {
                     val source = Source(
                         id = it.id,

@@ -67,6 +67,9 @@ object ToriiLinks {
             ?.mapNotNull { it.toLongOrNull() }
             .orEmpty()
 
+    fun all(context: Context): Map<Long, List<Long>> =
+        prefs(context).all.keys.mapNotNull { it.toLongOrNull() }.associateWith { get(context, it) }
+
     fun add(context: Context, mangaId: Long, joinedId: Long) {
         val ids = (get(context, mangaId) + joinedId).distinct().filter { it != mangaId }
         prefs(context).edit().putString(mangaId.toString(), ids.joinToString(",")).apply()

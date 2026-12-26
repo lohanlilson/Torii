@@ -1,5 +1,10 @@
 # Novidades do Torii
 
+## 3.18.2
+- A fonte Animy saiu do Torii: mostrava os capítulos, mas eles não abriam. Obras juntadas com ela são separadas sozinhas
+- O repositório de extensões mudou de endereço: o Torii passa a usar o novo, para continuar instalando e atualizando as fontes
+- O botão "Monitoramento" da obra não quebra mais em duas linhas: agora é "Monitorar"
+
 ## 3.18.1
 - Os textos do app e a ajuda agora usam os mesmos nomes das abas: Estante, Navegar e Você
 - Dados e armazenamento fica só em Configurações

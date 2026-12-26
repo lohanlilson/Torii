@@ -237,7 +237,7 @@
     <string name="copied_to_clipboard">Copiado para área de transferência: \n%1$s</string>
     <string name="source_not_installed">Fonte não instalada: %1$s</string>
     <string name="chapter_paused">Pausado</string>
-    <string name="manga_tracking_tab">Monitorização</string>
+    <string name="manga_tracking_tab">Monitorar</string>
     <string name="repeating">Relendo</string>
     <string name="track_status">Estado</string>
     <string name="track_type">Tipo</string>

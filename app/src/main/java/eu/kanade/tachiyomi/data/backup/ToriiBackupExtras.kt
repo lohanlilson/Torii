@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.backup
 
+import eu.kanade.domain.source.ToriiRemovedSources
 import android.content.Context
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.manga.model.hasCustomCover
@@ -68,7 +69,7 @@ class ToriiBackupExtras(
         joins.forEach { join ->
             try {
                 val manga = local(join.source, join.url)
-                val ids = join.joined.map { local(it.source, it.url, it.title).id }
+                val ids = join.joined.filter { it.source !in ToriiRemovedSources }.map { local(it.source, it.url, it.title).id }
                 ToriiLinks.set(context, manga.id, (ToriiLinks.get(context, manga.id) + ids).distinct())
             } catch (e: CancellationException) {
                 throw e
@@ -93,7 +94,7 @@ class ToriiBackupExtras(
 
     /** Installs the extensions of [sourceIds] that aren't on this phone yet. */
     suspend fun installExtensions(sourceIds: Set<Long>) {
-        val missing = sourceIds.filter { sourceManager.get(it) == null }.toSet()
+        val missing = sourceIds.filter { it !in ToriiRemovedSources && sourceManager.get(it) == null }.toSet()
         if (missing.isEmpty()) return
         try {
             var available = emptyList<eu.kanade.tachiyomi.extension.model.Extension.Available>()

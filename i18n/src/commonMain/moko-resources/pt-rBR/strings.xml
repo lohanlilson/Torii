@@ -177,7 +177,7 @@
     <string name="manga_download">Fazer download</string>
     <string name="download_unread">Não lidos</string>
     <string name="confirm_delete_chapters">Você tem certeza que quer excluir os capítulos selecionados?</string>
-    <string name="manga_tracking_tab">Monitoramento</string>
+    <string name="manga_tracking_tab">Monitorar</string>
     <string name="reading">Lendo</string>
     <string name="completed">Concluído</string>
     <string name="dropped">Abandonado</string>

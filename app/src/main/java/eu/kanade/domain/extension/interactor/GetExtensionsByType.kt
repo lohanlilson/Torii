@@ -1,5 +1,6 @@
 package eu.kanade.domain.extension.interactor
 
+import eu.kanade.domain.source.ToriiRemovedSources
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.extension.model.Extensions
 import eu.kanade.domain.source.service.SourcePreferences
@@ -37,7 +38,7 @@ class GetExtensionsByType(
                         extension.contentWarning in enabledContentWarnings
                 }
                 .flatMap { ext ->
-                    ext.sources.filter { it.lang in enabledLanguages }
+                    ext.sources.filter { it.lang in enabledLanguages && it.id !in ToriiRemovedSources }
                         .map {
                             ext.copy(
                                 name = it.name,

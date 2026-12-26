@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.library
 
+import eu.kanade.domain.source.ToriiRemovedSources
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -106,6 +107,7 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 sourceManager.getOnlineSources()
                     .filter { it.lang in langs && it.id.toString() !in disabled }
             }
+            .filter { it.id !in ToriiRemovedSources }
             .take(MAX_SOURCES)
         if (pool.isEmpty()) return
 

@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.manga.join
 
+import eu.kanade.domain.source.ToriiRemovedSources
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -129,7 +130,7 @@ class JoinSourceViewModel(
         val languages = sourcePreferences.enabledLanguages.get()
         val disabled = sourcePreferences.disabledSources.get()
         val sources = sourceManager.getOnlineSources()
-            .filter { it is CatalogueSource && it.lang in languages && "${it.id}" !in disabled && it.id != manga.source }
+            .filter { it is CatalogueSource && it.lang in languages && "${it.id}" !in disabled && it.id != manga.source && it.id !in ToriiRemovedSources }
         _state.update { it.copy(total = sources.size) }
 
         val semaphore = Semaphore(5)
