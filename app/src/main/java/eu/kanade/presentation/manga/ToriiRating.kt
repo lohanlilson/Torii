@@ -232,16 +232,7 @@ object ToriiRating {
      */
     private suspend fun viaTranslation(context: Context, title: String): ToriiScore? {
         val graph = context.appGraph
-        val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=" +
-            java.net.URLEncoder.encode(title, "UTF-8")
-        val response = graph.networkHelper.client.newCall(GET(url)).awaitSuccess()
-        val english = ((graph.json.parseToJsonElement(response.body.string()) as? JsonArray)
-            ?.firstOrNull() as? JsonArray)
-            ?.mapNotNull { ((it as? JsonArray)?.firstOrNull() as? JsonPrimitive)?.text() }
-            ?.joinToString("")
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() && normalize(it) != normalize(title) }
-            ?: return null
+        val english = toEnglish(context, title) ?: return null
 
         val body = buildJsonObject { put("search", english) }.toString().toRequestBody(JSON_TYPE)
         val found = graph.networkHelper.client
@@ -263,6 +254,36 @@ object ToriiRating {
             if (same) return ToriiScore(score, "MangaUpdates")
         }
         return null
+    }
+
+    /** [title] in English, by the translator; null when it's the same or there's none. */
+    internal suspend fun toEnglish(context: Context, title: String): String? = withContext(Dispatchers.IO) {
+        val graph = context.appGraph
+        val url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=" +
+            java.net.URLEncoder.encode(title, "UTF-8")
+        val response = graph.networkHelper.client.newCall(GET(url)).awaitSuccess()
+        ((graph.json.parseToJsonElement(response.body.string()) as? JsonArray)
+            ?.firstOrNull() as? JsonArray)
+            ?.mapNotNull { ((it as? JsonArray)?.firstOrNull() as? JsonPrimitive)?.text() }
+            ?.joinToString("")
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && normalize(it) != normalize(title) }
+    }
+
+    /** The title on MangaUpdates, among its author's works, closest to [english]. */
+    internal suspend fun authorTitle(context: Context, manga: Manga, english: String): String? = withContext(Dispatchers.IO) {
+        listOfNotNull(manga.author, manga.artist)
+            .flatMap { it.split(',', '/', '&', ';') }
+            .map { it.trim() }
+            .filter { it.length >= 3 && !it.contains("desconhecid", ignoreCase = true) && !it.contains("unknown", ignoreCase = true) }
+            .distinct()
+            .take(2)
+            .flatMap { authorWorks(context, it)?.values.orEmpty() }
+            .distinct()
+            .map { it to likeness(english, it) }
+            .filter { it.second >= 0.6 }
+            .maxByOrNull { it.second }
+            ?.first
     }
 
     private fun squash(name: String) = normalize(name).replace(" ", "")

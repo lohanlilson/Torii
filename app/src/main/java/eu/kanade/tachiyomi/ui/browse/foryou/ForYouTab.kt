@@ -39,6 +39,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.manga.components.MangaCover
 import cafe.adriel.voyager.core.screen.Screen
+import eu.kanade.tachiyomi.data.library.ToriiShelfNames
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.awaitSuccess
@@ -101,7 +102,7 @@ fun Screen.forYouTab(): TabContent {
 }
 
 @Immutable
-data class Recommendation(val title: String, val coverUrl: String?)
+data class Recommendation(val title: String, val coverUrl: String?, val names: List<String> = listOf(title))
 
 @Immutable
 data class RecommendationGroup(val because: String, val items: List<Recommendation>)
@@ -129,6 +130,7 @@ class ForYouViewModel(
     private val json: Json,
     private val sourcePreferences: eu.kanade.domain.source.service.SourcePreferences,
     private val extensionManager: eu.kanade.tachiyomi.extension.ExtensionManager,
+    private val context: android.content.Context,
 ) : ViewModel() {
 
     private val allowAdult: Boolean
@@ -175,12 +177,11 @@ class ForYouViewModel(
             val groupsAsync = seeds.map { seed ->
                 async {
                     val recs = fetchRecommendations(seed)
-                        .filter { it.title.lowercase() !in libraryTitles }
                     if (recs.isEmpty()) null else RecommendationGroup(seed, recs)
                 }
             }
             val genreAsync = async {
-                val recs = fetchByGenres(genres).filter { it.title.lowercase() !in libraryTitles }
+                val recs = fetchByGenres(genres)
                 if (recs.isEmpty()) null else RecommendationGroup(genres.take(2).joinToString(" e "), recs)
             }
             val popularAsync = async { fetchPopular(library.groupingBy { it.manga.source }.eachCount(), libraryTitles) }
@@ -191,8 +192,38 @@ class ForYouViewModel(
                 groups = groupsAsync.awaitAll().filterNotNull().take(MAX_GROUPS),
                 genreGroup = genreAsync.await(),
                 popular = popularAsync.await(),
-            )
+            ).withoutShelf(library.map { it.manga })
+
+            // The other names of the shelf's titles are looked up once; suggestions of something already there go
+            val missing = library.map { it.manga }.filterNot { ToriiShelfNames.isKnown(context, it) }
+            for (batch in missing.chunked(3)) {
+                batch.map { manga -> async(Dispatchers.IO) { ToriiShelfNames.lookUp(context, manga) } }.awaitAll()
+                _state.value = _state.value.withoutShelf(library.map { it.manga })
+            }
         }
+    }
+
+    /** Leaves out what is on the shelf, whatever the name it goes by. */
+    private suspend fun ForYouState.withoutShelf(shelf: List<Manga>): ForYouState = withContext(Dispatchers.Default) {
+        val mine = shelf.flatMap { ToriiShelfNames.known(context, it) }.map(ToriiShelfNames::words).distinct()
+        fun onShelf(names: List<String>) = names.any { name ->
+            val words = ToriiShelfNames.words(name)
+            mine.any { ToriiShelfNames.same(it, words) }
+        }
+        fun RecommendationGroup.fresh() = copy(items = items.filterNot { onShelf(it.names) }).takeIf { it.items.isNotEmpty() }
+        copy(
+            groups = groups.mapNotNull { it.fresh() },
+            genreGroup = genreGroup?.fresh(),
+            popular = popular.map { group -> group.copy(items = group.items.filterNot { onShelf(listOf(it.title)) }) }
+                .filter { it.items.isNotEmpty() },
+        )
+    }
+
+    /** Every name AniList has for a title. */
+    private fun namesOf(media: JsonObject): List<String> {
+        val titles = (media["title"] as? JsonObject)?.values.orEmpty()
+        val synonyms = (media["synonyms"] as? JsonArray).orEmpty()
+        return (titles + synonyms).mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullSafe() }
     }
 
     private suspend fun fetchRecommendations(title: String): List<Recommendation> = withContext(Dispatchers.IO) {
@@ -218,7 +249,7 @@ class ForYouViewModel(
                 val genres = media["genres"]?.let { it as? JsonArray }
                     ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullSafe() }
                 if (!allowAdult && (isAdult || looksAdult(genres))) return@mapNotNull null
-                Recommendation(name, cover)
+                Recommendation(name, cover, namesOf(media))
             }.distinctBy { it.title.lowercase() }.take(10)
         } catch (_: Exception) {
             emptyList()
@@ -306,7 +337,7 @@ class ForYouViewModel(
                 val genres = item["genres"]?.let { it as? JsonArray }
                     ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullSafe() }
                 if (!allowAdult && looksAdult(genres)) return@mapNotNull null
-                Recommendation(name, cover)
+                Recommendation(name, cover, namesOf(item))
             }.distinctBy { it.title.lowercase() }.take(15)
         } catch (_: Exception) {
             emptyList()
@@ -351,7 +382,7 @@ class ForYouViewModel(
               Page(perPage: 20) {
                 media(type: MANGA, genre_in: ${'$'}genres, countryOfOrigin: ${'$'}country, isAdult: ${'$'}adult,
                       sort: [TRENDING_DESC, SCORE_DESC]) {
-                  title { romaji english } coverImage { large } genres
+                  title { romaji english } synonyms coverImage { large } genres
                 }
               }
             }
@@ -363,7 +394,7 @@ class ForYouViewModel(
             query (${'$'}search: String) {
               Media(search: ${'$'}search, type: MANGA) {
                 recommendations(sort: RATING_DESC, perPage: 12) {
-                  nodes { mediaRecommendation { title { romaji english } coverImage { large } isAdult genres } }
+                  nodes { mediaRecommendation { title { romaji english } synonyms coverImage { large } isAdult genres } }
                 }
               }
             }

@@ -1,5 +1,10 @@
 # Novidades do Torii
 
+## 3.20.1
+- "Para você" não sugere mais obras que já estão na sua estante com o nome em outro idioma
+- Na aba Você, a lista não passa mais por baixo do relógio do celular
+- Configurações com descrições mais simples, em uma linha
+
 ## 3.20.0
 - O leitor segue sozinho para a fonte juntada: quando os capítulos desta fonte acabam, o próximo vem da fonte que está à frente, com o nome dela
 - Atualizações agrupadas: uma linha por obra no dia, como "56 capítulos novos · 171 a 226". Toque para ver os capítulos

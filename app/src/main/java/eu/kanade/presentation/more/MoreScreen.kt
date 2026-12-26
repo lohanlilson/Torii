@@ -59,7 +59,13 @@ fun MoreScreen(
     val uriHandler = LocalUriHandler.current
 
     Scaffold { contentPadding ->
-        ScrollbarLazyColumn(contentPadding = contentPadding) {
+        // Torii: the list stops under the status bar, so nothing scrolls behind the clock
+        ScrollbarLazyColumn(
+            modifier = Modifier.padding(top = contentPadding.calculateTopPadding()),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                bottom = contentPadding.calculateBottomPadding(),
+            ),
+        ) {
             item { YouHeader(stats, profile, onClickProfile) }
             item { PreferenceGroupHeader("Leitura") }
             item {
