@@ -49,18 +49,11 @@ object ToriiJoinedLoader {
                 chapters.filter { it.chapterNumber > maxPrimary && it.chapterNumber <= plausible }
                     .forEach { chapter ->
                         extras.getOrPut(chapter.chapterNumber) {
-                            ExtraChapter(
-                                mangaId = id,
-                                chapterId = chapter.id,
-                                number = chapter.chapterNumber,
-                                name = chapter.name,
-                                sourceName = sourceName,
-                                read = chapter.read,
-                            )
+                            ExtraChapter(manga = joined, chapter = chapter, sourceName = sourceName)
                         }
                     }
             }
-            Joined(sources, extras.values.sortedByDescending { it.number })
+            Joined(sources, extras.values.sortedByDescending { it.chapter.chapterNumber })
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             EMPTY

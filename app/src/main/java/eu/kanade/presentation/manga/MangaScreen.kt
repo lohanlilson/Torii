@@ -22,13 +22,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import tachiyomi.presentation.core.icons.ToriiIcons
-import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -51,8 +47,10 @@ import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.ChapterHeader
 import eu.kanade.presentation.manga.components.ExpandableMangaDescription
-import eu.kanade.presentation.manga.components.MangaActionRow
+import eu.kanade.domain.manga.model.downloadedFilter
 import eu.kanade.presentation.manga.components.MangaBottomActionMenu
+import eu.kanade.presentation.manga.components.query
+import tachiyomi.core.common.preference.TriState
 import eu.kanade.presentation.manga.components.MangaChapterListItem
 import eu.kanade.presentation.manga.components.MangaInfoBox
 import eu.kanade.presentation.manga.components.MangaToolbar
@@ -75,7 +73,6 @@ import tachiyomi.presentation.core.components.VerticalFastScroller
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.util.shouldExpandFAB
 import tachiyomi.source.local.isLocal
 import kotlin.time.Instant
 
@@ -273,6 +270,8 @@ private fun MangaScreenSmallImpl(
         )
     }
 
+    val extras = visibleExtras(state.manga)
+
     BackHandler(enabled = isAnySelected) {
         onAllChapterSelected(false)
     }
@@ -295,9 +294,10 @@ private fun MangaScreenSmallImpl(
             )
             MangaToolbar(
                 title = state.manga.title,
-                hasFilters = state.filterActive,
                 navigateUp = navigateUp,
-                onClickFilter = onFilterClicked,
+                trackingCount = state.trackingCount,
+                onClickTracking = onTrackingClicked,
+                onClickWebView = onWebViewClicked,
                 onClickShare = onShareClicked,
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
@@ -324,29 +324,6 @@ private fun MangaScreenSmallImpl(
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        floatingActionButton = {
-            val isFABVisible = state.hasUnreadChapters && !isAnySelected
-            SmallExtendedFloatingActionButton(
-                text = {
-                    Text(
-                        text = stringResource(
-                            if (state.hasReadChapters) MR.strings.action_resume else MR.strings.action_start,
-                        ),
-                    )
-                },
-                icon = { Icon(imageVector = ToriiIcons.Play, contentDescription = null) },
-                onClick = onContinueReading,
-                expanded = chapterListState.shouldExpandFAB(),
-                // Torii: ink button, square like a printed label
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
-                contentColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
-                modifier = Modifier.animateFloatingActionButton(
-                    visible = isFABVisible,
-                    alignment = Alignment.BottomEnd,
-                ),
-            )
-        },
     ) { contentPadding ->
         val topPadding = contentPadding.calculateTopPadding()
 
@@ -390,18 +367,19 @@ private fun MangaScreenSmallImpl(
                         key = MangaScreenItem.ACTION_ROW,
                         contentType = MangaScreenItem.ACTION_ROW,
                     ) {
-                        MangaActionRow(
-                            favorite = state.manga.favorite,
-                            trackingCount = state.trackingCount,
-                            nextUpdate = nextUpdate,
-                            isUserIntervalMode = state.manga.fetchInterval < 0,
-                            onAddToLibraryClicked = onAddToLibraryClicked,
-                            onWebViewClicked = onWebViewClicked,
-                            onWebViewLongClicked = onWebViewLongClicked,
-                            onTrackingClicked = onTrackingClicked,
-                            onEditIntervalClicked = onEditIntervalClicked,
-                            onEditCategory = onEditCategoryClicked,
-                        )
+                        Column {
+                            ToriiReadRow(
+                                favorite = state.manga.favorite,
+                                onContinueReading = onContinueReading,
+                                onAddToLibraryClicked = onAddToLibraryClicked,
+                                onEditCategory = onEditCategoryClicked,
+                            )
+                            ToriiSourcesLine(
+                                sourceName = remember { state.source }.getNameForMangaInfo(),
+                                missing = remember { state.source is StubSource },
+                                onSourceClick = { onSearch(state.source.query(), false) },
+                            )
+                        }
                     }
 
                     item(
@@ -425,15 +403,16 @@ private fun MangaScreenSmallImpl(
                     ) {
                         ChapterHeader(
                             enabled = !isAnySelected,
-                            chapterCount = chapters.size,
+                            chapterCount = chapters.size + extras.size,
                             missingChapterCount = state.missingChapterCount,
+                            unreadCount = chapters.count { !it.chapter.read } + extras.count { !it.chapter.read },
+                            filtersActive = state.filterActive,
                             onClick = onFilterClicked,
                         )
                     }
 
-                    item(key = "torii-extra-chapters") { ToriiExtraChaptersBlock() }
-
                     sharedChapterItems(
+                        extras = extras,
                         manga = state.manga,
                         chapters = listItem,
                         isAnyChapterSelected = state.selectedChapters.isNotEmpty(),
@@ -517,6 +496,8 @@ fun MangaScreenLargeImpl(
 
     val chapterListState = rememberLazyListState()
 
+    val extras = visibleExtras(state.manga)
+
     BackHandler(enabled = isAnySelected) {
         onAllChapterSelected(false)
     }
@@ -526,9 +507,10 @@ fun MangaScreenLargeImpl(
             MangaToolbar(
                 modifier = Modifier.onSizeChanged { topBarHeight = it.height },
                 title = state.manga.title,
-                hasFilters = state.filterActive,
                 navigateUp = navigateUp,
-                onClickFilter = onFilterButtonClicked,
+                trackingCount = state.trackingCount,
+                onClickTracking = onTrackingClicked,
+                onClickWebView = onWebViewClicked,
                 onClickShare = onShareClicked,
                 onClickDownload = onDownloadActionClicked,
                 onClickEditCategory = onEditCategoryClicked,
@@ -560,29 +542,6 @@ fun MangaScreenLargeImpl(
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        floatingActionButton = {
-            val isFABVisible = state.hasUnreadChapters && !isAnySelected
-            SmallExtendedFloatingActionButton(
-                text = {
-                    Text(
-                        text = stringResource(
-                            if (state.hasReadChapters) MR.strings.action_resume else MR.strings.action_start,
-                        ),
-                    )
-                },
-                icon = { Icon(imageVector = ToriiIcons.Play, contentDescription = null) },
-                onClick = onContinueReading,
-                expanded = chapterListState.shouldExpandFAB(),
-                // Torii: ink button, square like a printed label
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
-                containerColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
-                contentColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
-                modifier = Modifier.animateFloatingActionButton(
-                    visible = isFABVisible,
-                    alignment = Alignment.BottomEnd,
-                ),
-            )
-        },
     ) { contentPadding ->
         PullRefresh(
             refreshing = state.isRefreshingData,
@@ -614,17 +573,16 @@ fun MangaScreenLargeImpl(
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
                         )
-                        MangaActionRow(
+                        ToriiReadRow(
                             favorite = state.manga.favorite,
-                            trackingCount = state.trackingCount,
-                            nextUpdate = nextUpdate,
-                            isUserIntervalMode = state.manga.fetchInterval < 0,
+                            onContinueReading = onContinueReading,
                             onAddToLibraryClicked = onAddToLibraryClicked,
-                            onWebViewClicked = onWebViewClicked,
-                            onWebViewLongClicked = onWebViewLongClicked,
-                            onTrackingClicked = onTrackingClicked,
-                            onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                        )
+                        ToriiSourcesLine(
+                            sourceName = remember { state.source }.getNameForMangaInfo(),
+                            missing = remember { state.source is StubSource },
+                            onSourceClick = { onSearch(state.source.query(), false) },
                         )
                         ExpandableMangaDescription(
                             defaultExpandState = true,
@@ -656,15 +614,16 @@ fun MangaScreenLargeImpl(
                             ) {
                                 ChapterHeader(
                                     enabled = !isAnySelected,
-                                    chapterCount = chapters.size,
+                                    chapterCount = chapters.size + extras.size,
                                     missingChapterCount = state.missingChapterCount,
+                                    unreadCount = chapters.count { !it.chapter.read } + extras.count { !it.chapter.read },
+                                    filtersActive = state.filterActive,
                                     onClick = onFilterButtonClicked,
                                 )
                             }
 
-                            item(key = "torii-extra-chapters") { ToriiExtraChaptersBlock() }
-
                             sharedChapterItems(
+                                extras = extras,
                                 manga = state.manga,
                                 chapters = listItem,
                                 isAnyChapterSelected = state.selectedChapters.isNotEmpty(),
@@ -726,7 +685,52 @@ private fun SharedMangaBottomActionMenu(
     )
 }
 
+/** Torii: the joined sources' chapters that pass the list's filters, in the list's order. */
+@Composable
+private fun visibleExtras(manga: Manga): List<ExtraChapter> {
+    val torii = LocalToriiMangaExtras.current
+    return remember(manga, torii.extras, torii.downloadStates) {
+        torii.extras
+            .filter { extra ->
+                val downloaded = torii.downloadStates[extra.chapter.id] == Download.State.DOWNLOADED
+                manga.bookmarkedFilter != TriState.ENABLED_IS &&
+                    passes(manga.unreadFilter, !extra.chapter.read) &&
+                    passes(manga.downloadedFilter, downloaded)
+            }
+            .let { if (manga.sortDescending()) it else it.asReversed() }
+    }
+}
+
+private fun passes(filter: TriState, value: Boolean) = when (filter) {
+    TriState.DISABLED -> true
+    TriState.ENABLED_IS -> value
+    TriState.ENABLED_NOT -> !value
+}
+
+private fun LazyListScope.extraChapterItems(
+    manga: Manga,
+    extras: List<ExtraChapter>,
+    isAnyChapterSelected: Boolean,
+    chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
+    chapterSwipeEndAction: LibraryPreferences.ChapterSwipeAction,
+) {
+    items(
+        items = extras,
+        key = { "extra-${it.chapter.id}" },
+        contentType = { MangaScreenItem.CHAPTER },
+    ) { extra ->
+        ToriiExtraChapterItem(
+            extra = extra,
+            enabled = !isAnyChapterSelected,
+            showNumberOnly = manga.displayMode == Manga.CHAPTER_DISPLAY_NUMBER,
+            chapterSwipeStartAction = chapterSwipeStartAction,
+            chapterSwipeEndAction = chapterSwipeEndAction,
+        )
+    }
+}
+
 private fun LazyListScope.sharedChapterItems(
+    extras: List<ExtraChapter>,
     manga: Manga,
     chapters: List<ChapterList>,
     isAnyChapterSelected: Boolean,
@@ -738,6 +742,10 @@ private fun LazyListScope.sharedChapterItems(
     onChapterSelected: (ChapterList.Item, Boolean, Boolean) -> Unit,
     onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
 ) {
+    // The joined sources' chapters are all ahead of these: first when the newest come first, last otherwise
+    if (manga.sortDescending()) {
+        extraChapterItems(manga, extras, isAnyChapterSelected, chapterSwipeStartAction, chapterSwipeEndAction)
+    }
     items(
         items = chapters,
         key = { item ->
@@ -806,6 +814,9 @@ private fun LazyListScope.sharedChapterItems(
                 )
             }
         }
+    }
+    if (!manga.sortDescending()) {
+        extraChapterItems(manga, extras, isAnyChapterSelected, chapterSwipeStartAction, chapterSwipeEndAction)
     }
 }
 

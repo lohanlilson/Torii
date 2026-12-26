@@ -157,91 +157,6 @@ fun MangaInfoBox(
 }
 
 @Composable
-fun MangaActionRow(
-    favorite: Boolean,
-    trackingCount: Int,
-    nextUpdate: Instant?,
-    isUserIntervalMode: Boolean,
-    onAddToLibraryClicked: () -> Unit,
-    onWebViewClicked: (() -> Unit)?,
-    onWebViewLongClicked: (() -> Unit)?,
-    onTrackingClicked: () -> Unit,
-    onEditIntervalClicked: (() -> Unit)?,
-    onEditCategory: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-) {
-    val defaultActionButtonColor = MaterialTheme.colorScheme.onSurface
-
-    // TODO: show something better when using custom interval
-    val nextUpdateDays = remember(nextUpdate) {
-        return@remember if (nextUpdate != null) {
-            val now = Clock.System.now()
-            now.daysUntil(nextUpdate, TimeZone.currentSystemDefault()).coerceAtLeast(0)
-        } else {
-            null
-        }
-    }
-
-    // Torii: actions between two thin rules, like a magazine's index
-    val ruleColor = MaterialTheme.colorScheme.outlineVariant
-    Row(
-        modifier = modifier
-            .padding(start = 16.dp, top = 16.dp, end = 16.dp)
-            .drawBehind {
-                val w = 1.dp.toPx()
-                drawLine(ruleColor, Offset(0f, 0f), Offset(size.width, 0f), w)
-                drawLine(ruleColor, Offset(0f, size.height), Offset(size.width, size.height), w)
-            }
-            .padding(vertical = 4.dp),
-    ) {
-        MangaActionButton(
-            title = if (favorite) {
-                stringResource(MR.strings.in_library)
-            } else {
-                stringResource(MR.strings.add_to_library)
-            },
-            icon = if (favorite) ToriiIcons.HeartFilled else ToriiIcons.Heart,
-            color = if (favorite) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
-            onClick = onAddToLibraryClicked,
-            onLongClick = onEditCategory,
-        )
-        MangaActionButton(
-            title = when (nextUpdateDays) {
-                null -> stringResource(MR.strings.not_applicable)
-                0 -> stringResource(MR.strings.manga_interval_expected_update_soon)
-                else -> pluralStringResource(
-                    MR.plurals.day,
-                    count = nextUpdateDays,
-                    nextUpdateDays,
-                )
-            },
-            icon = ToriiIcons.Clock,
-            color = if (isUserIntervalMode) MaterialTheme.colorScheme.primary else defaultActionButtonColor,
-            onClick = { onEditIntervalClicked?.invoke() },
-        )
-        MangaActionButton(
-            title = if (trackingCount == 0) {
-                stringResource(MR.strings.manga_tracking_tab)
-            } else {
-                pluralStringResource(MR.plurals.num_trackers, count = trackingCount, trackingCount)
-            },
-            icon = if (trackingCount == 0) ToriiIcons.Sync else ToriiIcons.Check,
-            color = if (trackingCount == 0) defaultActionButtonColor else MaterialTheme.colorScheme.primary,
-            onClick = onTrackingClicked,
-        )
-        if (onWebViewClicked != null) {
-            MangaActionButton(
-                title = stringResource(MR.strings.action_web_view),
-                icon = ToriiIcons.Globe,
-                color = defaultActionButtonColor,
-                onClick = onWebViewClicked,
-                onLongClick = onWebViewLongClicked,
-            )
-        }
-    }
-}
-
-@Composable
 fun ExpandableMangaDescription(
     defaultExpandState: Boolean,
     description: String?,
@@ -580,42 +495,27 @@ private fun ColumnScope.MangaContentInfo(
     }
     // Torii: the users' score from AniList or MangaUpdates
     eu.kanade.presentation.manga.ToriiRatingRow(manga = manga, modifier = Modifier.padding(top = 2.dp))
-    Spacer(modifier = Modifier.height(2.dp))
-    Row(
-        modifier = Modifier.secondaryItemAlpha(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = ToriiIcons.Globe,
-            contentDescription = null,
+    // Torii: when the next chapter is expected; a tap sets the interval
+    val extras = eu.kanade.presentation.manga.LocalToriiMangaExtras.current
+    extras.nextUpdateDays?.let { days ->
+        Text(
+            text = when (days) {
+                0 -> "Próximo capítulo em breve"
+                1 -> "Próximo em 1 dia"
+                else -> "Próximo em $days dias"
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .padding(end = 4.dp)
-                .size(16.dp),
+                .secondaryItemAlpha()
+                .clickableNoIndication { extras.onEditInterval?.invoke() }
+                .padding(vertical = 2.dp),
         )
-        ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-            if (isStubSource) {
-                Icon(
-                    imageVector = MaterialSymbols.RoundedFilled.Warning,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(end = 4.dp)
-                        .size(16.dp),
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            }
-            Text(
-                text = source.getNameForMangaInfo(),
-                modifier = Modifier.clickableNoIndication {
-                    doSearch(source.query(), false)
-                },
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1,
-            )
-        }
     }
 }
 
-private fun Source.query(): String = """src:"$name" lang:$lang""".takeIf { name.isNotBlank() } ?: "srcid:$id"
+internal fun Source.query(): String = """src:"$name" lang:$lang""".takeIf { name.isNotBlank() } ?: "srcid:$id"
 
 @Composable
 private fun descriptionAnnotator(loadImages: Boolean, linkStyle: SpanStyle) = remember(loadImages, linkStyle) {
@@ -767,33 +667,3 @@ private fun TagsChip(
     }
 }
 
-@Composable
-private fun RowScope.MangaActionButton(
-    title: String,
-    icon: ImageVector,
-    color: Color,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.weight(1f),
-        onLongClick = onLongClick,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = color,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = title,
-                color = color,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-            )
-        }
-    }
-}

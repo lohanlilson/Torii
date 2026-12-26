@@ -21,6 +21,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
@@ -36,8 +37,9 @@ import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.presentation.manga.EditCoverAction
 import eu.kanade.presentation.manga.LocalToriiMangaExtras
 import eu.kanade.presentation.manga.MangaScreen
-import eu.kanade.presentation.manga.ToriiLinks
+import eu.kanade.presentation.manga.ExtraChapter
 import eu.kanade.presentation.manga.ToriiMangaExtras
+import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.manga.components.DeleteChaptersDialog
 import eu.kanade.presentation.manga.components.MangaCoverDialog
 import eu.kanade.presentation.manga.components.ScanlatorFilterDialog
@@ -62,7 +64,13 @@ import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
+import eu.kanade.tachiyomi.data.download.model.Download
+import eu.kanade.tachiyomi.util.chapter.getNextUnread
+import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
@@ -125,16 +133,81 @@ class MangaScreen(
             }
             refreshJoined = false
         }
+        // Coming back from the reader or the sources screen, what was read there shows here
+        var resumed by remember { mutableStateOf(false) }
+        LifecycleResumeEffect(Unit) {
+            if (resumed) joinVersion++
+            resumed = true
+            onPauseOrDispose {}
+        }
+
+        val downloads = remember { context.appGraph.downloadManager }
+        val queue by downloads.queueState.collectAsState()
+        val downloadTick by remember { downloads.statusFlow().map { System.nanoTime() } }.collectAsState(0L)
+        val extraDownloads by produceState(emptyMap<Long, Download.State>(), joined, queue, downloadTick) {
+            value = withContext(Dispatchers.IO) {
+                val queued = downloads.getQueuedDownloadsByChapterId()
+                joined.extras.associate { (manga, chapter) ->
+                    val downloaded = downloads.isChapterDownloaded(
+                        chapter.name,
+                        chapter.scanlator,
+                        chapter.url,
+                        manga.title,
+                        manga.source,
+                    )
+                    chapter.id to when {
+                        downloaded -> Download.State.DOWNLOADED
+                        else -> queued[chapter.id]?.status ?: Download.State.NOT_DOWNLOADED
+                    }
+                }
+            }
+        }
+
+        val nextOwn = remember(successState.chapters, successState.manga) {
+            successState.chapters.getNextUnread(successState.manga)
+        }
+        val nextExtra = joined.extras.lastOrNull { !it.chapter.read }.takeIf { nextOwn == null }
+        val openExtra: (ExtraChapter) -> Unit = {
+            context.startActivity(ReaderActivity.newIntent(context, it.manga.id, it.chapter.id))
+        }
+
         val toriiExtras = ToriiMangaExtras(
             onJoinSource = { navigator.push(JoinSourceScreen(successState.manga.id)) }
                 .takeIf { successState.manga.favorite },
             joinedSources = joined.sources,
             extras = joined.extras,
-            onOpenExtra = { context.startActivity(ReaderActivity.newIntent(context, it.mangaId, it.chapterId)) },
-            onUnjoin = {
-                ToriiLinks.clear(context, successState.manga.id)
-                joinVersion++
+            downloadStates = extraDownloads,
+            downloadProgress = { downloads.getQueuedDownloadOrNull(it)?.progress ?: 0 },
+            onOpenExtra = openExtra,
+            onToggleReadExtra = { extra ->
+                scope.launch(Dispatchers.IO) {
+                    context.appGraph.setReadStatus.await(!extra.chapter.read, extra.chapter)
+                    withContext(Dispatchers.Main) { joinVersion++ }
+                }
             },
+            onDownloadExtra = { (manga, chapter), action ->
+                scope.launch(Dispatchers.IO) {
+                    when (action) {
+                        ChapterDownloadAction.START, ChapterDownloadAction.START_NOW -> {
+                            downloads.downloadChapters(manga, listOf(chapter))
+                            downloads.startDownloads()
+                        }
+                        ChapterDownloadAction.CANCEL ->
+                            downloads.getQueuedDownloadOrNull(chapter.id)?.let { downloads.cancelQueuedDownloads(listOf(it)) }
+                        ChapterDownloadAction.DELETE -> {
+                            val source = context.appGraph.sourceManager.getOrStub(manga.source)
+                            downloads.deleteChapters(listOf(chapter), manga, source)
+                        }
+                    }
+                    withContext(Dispatchers.Main) { joinVersion++ }
+                }
+            },
+            nextNumber = (nextOwn ?: nextExtra?.chapter)?.chapterNumber,
+            started = successState.hasReadChapters || joined.extras.any { it.chapter.read },
+            nextUpdateDays = successState.manga.expectedNextUpdate?.let {
+                Clock.System.now().daysUntil(it, TimeZone.currentSystemDefault()).coerceAtLeast(0)
+            },
+            onEditInterval = viewModel::showSetFetchIntervalDialog.takeIf { successState.manga.favorite },
         )
 
         val coverColors by remember { context.appGraph.uiPreferences.coverColors.changes() }
@@ -184,7 +257,9 @@ class MangaScreen(
             onTagSearch = { scope.launch { performGenreSearch(navigator, it, viewModel.source!!) } },
             onFilterButtonClicked = viewModel::showSettingsDialog,
             onRefresh = viewModel::fetchAllFromSource,
-            onContinueReading = { continueReading(context, viewModel.getNextUnreadChapter()) },
+            onContinueReading = {
+                if (nextOwn != null) openChapter(context, nextOwn) else nextExtra?.let(openExtra)
+            },
             onSearch = { query, global -> scope.launch { performSearch(navigator, query, global) } },
             onCoverClicked = viewModel::showCoverDialog,
             onShareClicked = { shareManga(context, viewModel.manga, viewModel.source) }.takeIf { isHttpSource },
@@ -339,10 +414,6 @@ class MangaScreen(
                 onConfirm = viewModel::setExcludedScanlators,
             )
         }
-    }
-
-    private fun continueReading(context: Context, unreadChapter: Chapter?) {
-        if (unreadChapter != null) openChapter(context, unreadChapter)
     }
 
     private fun openChapter(context: Context, chapter: Chapter) {

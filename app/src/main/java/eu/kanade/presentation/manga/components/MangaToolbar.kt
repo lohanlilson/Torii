@@ -1,6 +1,5 @@
 package eu.kanade.presentation.manga.components
 
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
@@ -18,19 +17,19 @@ import eu.kanade.presentation.components.DownloadDropdownMenu
 import eu.kanade.presentation.manga.DownloadAction
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Download
-import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
 import mihon.icons.materialsymbols.rounded.SelectAll
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
-import tachiyomi.presentation.core.theme.active
 
 @Composable
 fun MangaToolbar(
     title: String,
-    hasFilters: Boolean,
     navigateUp: () -> Unit,
-    onClickFilter: () -> Unit,
+    trackingCount: Int,
+    onClickTracking: () -> Unit,
+    onClickWebView: (() -> Unit)?,
     onClickShare: (() -> Unit)?,
     onClickDownload: ((DownloadAction) -> Unit)?,
     onClickEditCategory: (() -> Unit)?,
@@ -74,7 +73,6 @@ fun MangaToolbar(
                 )
             }
 
-            val filterTint = if (hasFilters) MaterialTheme.colorScheme.active else LocalContentColor.current
             AppBarActions(
                 actions = buildList {
                     if (isActionMode) {
@@ -104,14 +102,6 @@ fun MangaToolbar(
                         )
                     }
                     add(
-                        AppBar.Action(
-                            title = stringResource(MR.strings.action_filter),
-                            icon = MaterialSymbols.Rounded.FilterList,
-                            iconTint = filterTint,
-                            onClick = onClickFilter,
-                        ),
-                    )
-                    add(
                         AppBar.OverflowAction(
                             title = stringResource(MR.strings.action_webview_refresh),
                             onClick = onClickRefresh,
@@ -135,6 +125,24 @@ fun MangaToolbar(
                     }
                     joinSource?.let {
                         add(AppBar.OverflowAction(title = "Juntar com outra fonte", onClick = it))
+                    }
+                    add(
+                        AppBar.OverflowAction(
+                            title = if (trackingCount == 0) {
+                                stringResource(MR.strings.manga_tracking_tab)
+                            } else {
+                                pluralStringResource(MR.plurals.num_trackers, count = trackingCount, trackingCount)
+                            },
+                            onClick = onClickTracking,
+                        ),
+                    )
+                    if (onClickWebView != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(MR.strings.action_open_in_web_view),
+                                onClick = onClickWebView,
+                            ),
+                        )
                     }
                     if (onClickShare != null) {
                         add(

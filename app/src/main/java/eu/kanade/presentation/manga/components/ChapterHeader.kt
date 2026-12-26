@@ -32,6 +32,8 @@ fun ChapterHeader(
     enabled: Boolean,
     chapterCount: Int?,
     missingChapterCount: Int,
+    unreadCount: Int,
+    filtersActive: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -59,7 +61,7 @@ fun ChapterHeader(
         ) {
             Icon(ToriiIcons.Book, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
             Text(
-                text = "Sumário",
+                text = "Capítulos",
                 fontFamily = ToriiDisplayFont,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 20.sp,
@@ -67,7 +69,9 @@ fun ChapterHeader(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = if (chapterCount == null) {
+                text = if (unreadCount > 0) {
+                    if (unreadCount == 1) "1 não lido" else "$unreadCount não lidos"
+                } else if (chapterCount == null) {
                     stringResource(MR.strings.chapters)
                 } else {
                     pluralStringResource(MR.plurals.manga_num_chapters, count = chapterCount, chapterCount)
@@ -75,7 +79,12 @@ fun ChapterHeader(
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant,
             )
-            Icon(ToriiIcons.Filter, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            Icon(
+                ToriiIcons.Filter,
+                contentDescription = stringResource(MR.strings.action_filter),
+                tint = if (filtersActive) colors.primary else colors.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
         }
 
         MissingChaptersWarning(missingChapterCount)

@@ -1,5 +1,10 @@
 # Novidades do Torii
 
+## 3.19.0
+- Página da obra reorganizada: botão Continuar no topo com o número do capítulo, e as fontes em uma linha com "Gerenciar"
+- Uma lista só de capítulos: os das fontes juntadas entram junto com os outros, com o nome da fonte, e dá para baixar e marcar como lido
+- Monitorar e WebView foram para o menu ⋮; para mudar o intervalo de novos capítulos, toque em "Próximo em X dias"
+
 ## 3.18.2
 - A fonte Animy saiu do Torii: mostrava os capítulos, mas eles não abriam. Obras juntadas com ela são separadas sozinhas
 - O repositório de extensões mudou de endereço: o Torii passa a usar o novo, para continuar instalando e atualizando as fontes

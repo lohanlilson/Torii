@@ -1,17 +1,18 @@
 package eu.kanade.presentation.manga
 
 import android.content.Context
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,33 +22,46 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.components.relativeDateText
+import eu.kanade.presentation.manga.components.ChapterDownloadAction
+import eu.kanade.presentation.manga.components.MangaChapterListItem
+import eu.kanade.tachiyomi.data.download.model.Download
+import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.roundedfilled.Warning
+import tachiyomi.domain.chapter.model.Chapter
+import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.manga.model.Manga
 import tachiyomi.presentation.core.icons.ToriiIcons
-import tachiyomi.presentation.core.theme.ToriiDisplayFont
 
 /** Torii: a chapter of a joined source that the manga's own source doesn't have yet. */
 @Immutable
 data class ExtraChapter(
-    val mangaId: Long,
-    val chapterId: Long,
-    val number: Double,
-    val name: String,
+    val manga: Manga,
+    val chapter: Chapter,
     val sourceName: String,
-    val read: Boolean,
 )
 
-/** Torii: what the manga screen shows of the sources joined to the manga. */
+/** Torii: what the manga screen shows of the sources joined to the manga, and where the reading goes on from. */
 @Immutable
 data class ToriiMangaExtras(
     val onJoinSource: (() -> Unit)? = null,
     val joinedSources: List<String> = emptyList(),
     val extras: List<ExtraChapter> = emptyList(),
+    val downloadStates: Map<Long, Download.State> = emptyMap(),
+    val downloadProgress: (chapterId: Long) -> Int = { 0 },
     val onOpenExtra: (ExtraChapter) -> Unit = {},
-    val onUnjoin: () -> Unit = {},
+    val onToggleReadExtra: (ExtraChapter) -> Unit = {},
+    val onDownloadExtra: (ExtraChapter, ChapterDownloadAction) -> Unit = { _, _ -> },
+    /** Number of the next chapter to read; null when everything is read. */
+    val nextNumber: Double? = null,
+    val started: Boolean = false,
+    val nextUpdateDays: Int? = null,
+    val onEditInterval: (() -> Unit)? = null,
 )
 
 val LocalToriiMangaExtras = compositionLocalOf { ToriiMangaExtras() }
@@ -89,95 +103,171 @@ object ToriiLinks {
 internal fun formatNumber(number: Double): String =
     if (number % 1.0 == 0.0) number.toLong().toString() else number.toString()
 
-/** Torii: under "Sumário", the chapters ahead in the joined sources, each read right from its source. */
+/** Torii: keep reading from the next chapter, and the shelf's heart. */
 @Composable
-internal fun ToriiExtraChaptersBlock() {
+internal fun ToriiReadRow(
+    favorite: Boolean,
+    onContinueReading: () -> Unit,
+    onAddToLibraryClicked: () -> Unit,
+    onEditCategory: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val extras = LocalToriiMangaExtras.current
-    if (extras.joinedSources.isEmpty()) return
     val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
+    val next = extras.nextNumber
+    Row(
+        modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-            .border(1.dp, colors.outlineVariant)
-            .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 4.dp),
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(ToriiIcons.Torii, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
+        Button(
+            onClick = onContinueReading,
+            enabled = next != null,
+            shape = RoundedCornerShape(4.dp),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp),
+        ) {
+            if (next != null) {
+                Icon(ToriiIcons.Play, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+            val number = next?.takeIf { it >= 0 }?.let { " · Cap. " + formatNumber(it) }.orEmpty()
             Text(
-                text = "Junto com " + extras.joinedSources.joinToString(", "),
-                fontSize = 12.sp,
+                text = when {
+                    next == null -> "Tudo lido"
+                    extras.started -> "Continuar$number"
+                    else -> "Começar$number"
+                },
                 fontWeight = FontWeight.Bold,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 8.dp),
             )
-            TextButton(onClick = extras.onUnjoin) { Text("Separar", fontSize = 12.sp) }
         }
-        if (extras.extras.isEmpty()) {
-            Text(
-                text = "Nenhum capítulo à frente por lá agora.",
-                fontSize = 13.sp,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 8.dp),
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .border(1.dp, if (favorite) colors.primary else colors.outline, RoundedCornerShape(4.dp))
+                .combinedClickable(
+                    role = Role.Button,
+                    onClick = onAddToLibraryClicked,
+                    onLongClick = onEditCategory,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (favorite) ToriiIcons.HeartFilled else ToriiIcons.Heart,
+                contentDescription = if (favorite) "Na estante" else "Adicionar à estante",
+                tint = if (favorite) colors.primary else colors.onSurface,
+                modifier = Modifier.size(22.dp),
             )
-        } else {
-            Text(
-                text = "${extras.extras.size} ${if (extras.extras.size == 1) "capítulo à frente" else "capítulos à frente"}",
-                fontFamily = ToriiDisplayFont,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 16.sp,
-            )
-            extras.extras.forEach { chapter ->
-                val dots = colors.outlineVariant
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { extras.onOpenExtra(chapter) }
-                        .padding(vertical = 10.dp, horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = formatNumber(chapter.number),
-                        fontFamily = ToriiDisplayFont,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 15.sp,
-                        color = if (chapter.read) colors.onSurfaceVariant else colors.primary,
-                        modifier = Modifier.width(44.dp),
-                    )
-                    Text(
-                        text = chapter.name,
-                        fontSize = 14.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                        color = if (chapter.read) colors.onSurfaceVariant else colors.onBackground,
-                    )
-                    Canvas(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 6.dp)
-                            .height(4.dp),
-                    ) {
-                        val r = 1.dp.toPx()
-                        var x = r
-                        while (x < size.width) {
-                            drawCircle(dots, radius = r, center = Offset(x, size.height - r))
-                            x += 5.dp.toPx()
-                        }
-                    }
-                    Text(chapter.sourceName, fontSize = 11.sp, color = colors.onSurfaceVariant, maxLines = 1)
-                    Icon(
-                        imageVector = if (chapter.read) ToriiIcons.Check else ToriiIcons.Play,
-                        contentDescription = null,
-                        tint = if (chapter.read) colors.onSurfaceVariant else colors.primary,
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .size(14.dp),
-                    )
-                }
-            }
         }
     }
+}
+
+/** Torii: the title's source and how many are joined to it, in one line. */
+@Composable
+internal fun ToriiSourcesLine(
+    sourceName: String,
+    missing: Boolean,
+    onSourceClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val extras = LocalToriiMangaExtras.current
+    val colors = MaterialTheme.colorScheme
+    val joined = extras.joinedSources.size
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 8.dp, top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            imageVector = if (missing) MaterialSymbols.RoundedFilled.Warning else ToriiIcons.Globe,
+            contentDescription = null,
+            tint = if (missing) colors.error else colors.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = sourceName,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clickable(onClick = onSourceClick)
+                    .padding(vertical = 12.dp),
+            )
+            if (joined > 0) {
+                Text(
+                    text = if (joined == 1) "+ 1 fonte" else "+ $joined fontes",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+        extras.onJoinSource?.let {
+            TextButton(onClick = it) { Text(if (joined > 0) "Gerenciar" else "Juntar fonte") }
+        }
+    }
+}
+
+/** Torii: a chapter of a joined source, in the same list as the others, with its source underneath. */
+@Composable
+internal fun ToriiExtraChapterItem(
+    extra: ExtraChapter,
+    enabled: Boolean,
+    showNumberOnly: Boolean,
+    chapterSwipeStartAction: LibraryPreferences.ChapterSwipeAction,
+    chapterSwipeEndAction: LibraryPreferences.ChapterSwipeAction,
+) {
+    val extras = LocalToriiMangaExtras.current
+    val chapter = extra.chapter
+    val number = formatNumber(chapter.chapterNumber)
+    val state = extras.downloadStates[chapter.id] ?: Download.State.NOT_DOWNLOADED
+    // A bookmark there would be out of sight here
+    fun allowed(action: LibraryPreferences.ChapterSwipeAction) =
+        if (action == LibraryPreferences.ChapterSwipeAction.ToggleBookmark) LibraryPreferences.ChapterSwipeAction.Disabled else action
+    MangaChapterListItem(
+        title = if (showNumberOnly) "Capítulo $number" else chapter.name,
+        date = relativeDateText(chapter.dateUpload),
+        chapterNumber = number,
+        readProgress = chapter.lastPageRead.takeIf { !chapter.read && it > 0L }?.let { "Página ${it + 1}" },
+        scanlator = extra.sourceName,
+        read = chapter.read,
+        bookmark = false,
+        selected = false,
+        downloadIndicatorEnabled = enabled,
+        downloadStateProvider = { state },
+        downloadProgressProvider = { extras.downloadProgress(chapter.id) },
+        chapterSwipeStartAction = allowed(chapterSwipeStartAction),
+        chapterSwipeEndAction = allowed(chapterSwipeEndAction),
+        onLongClick = {},
+        onClick = { if (enabled) extras.onOpenExtra(extra) },
+        onDownloadClick = { extras.onDownloadExtra(extra, it) },
+        onChapterSwipe = { action ->
+            when (action) {
+                LibraryPreferences.ChapterSwipeAction.ToggleRead -> extras.onToggleReadExtra(extra)
+                LibraryPreferences.ChapterSwipeAction.Download -> extras.onDownloadExtra(
+                    extra,
+                    when (state) {
+                        Download.State.ERROR, Download.State.NOT_DOWNLOADED -> ChapterDownloadAction.START_NOW
+                        Download.State.QUEUE, Download.State.DOWNLOADING -> ChapterDownloadAction.CANCEL
+                        Download.State.DOWNLOADED -> ChapterDownloadAction.DELETE
+                    },
+                )
+                else -> {}
+            }
+        },
+    )
 }
