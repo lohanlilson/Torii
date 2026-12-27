@@ -1,5 +1,5 @@
 import subprocess,time,sqlite3,re,os,sys,xml.etree.ElementTree as E
-PK='com.lohanlilson.lectio.debug'; OUT='prints'; os.makedirs(OUT,exist_ok=True)
+PK='com.lohanlilson.lectio.dev'; OUT='prints'; os.makedirs(OUT,exist_ok=True)
 def sh(*a,**k): return subprocess.run(['adb',*a],capture_output=True,text=True,**k).stdout
 def root(c): return sh('shell',c)
 n=[0]
