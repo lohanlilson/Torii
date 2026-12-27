@@ -39,6 +39,7 @@ object ToriiIcons {
                 " M16.15,10.38 L18.23,10.38 L18.46,24.00 L15.92,24.00Z" +
                 " M11.08,10.38 L12.92,10.38 L12.92,12.23 L11.08,12.23Z",
             filled = true,
+            outlined = false,
         )
     }
     val Check by lazy { icon("Check", "M5 12l5 5 9-10") }
@@ -73,7 +74,7 @@ object ToriiIcons {
     private fun circle(cx: Float, cy: Float, r: Float): String =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0z"
 
-    private fun icon(name: String, vararg paths: String, filled: Boolean = false): ImageVector =
+    private fun icon(name: String, vararg paths: String, filled: Boolean = false, outlined: Boolean = true): ImageVector =
         ImageVector.Builder(
             name = "Torii.$name",
             defaultWidth = 24.dp,
@@ -85,7 +86,7 @@ object ToriiIcons {
                 addPath(
                     pathData = addPathNodes(path),
                     fill = if (filled) SolidColor(Color.Black) else null,
-                    stroke = SolidColor(Color.Black),
+                    stroke = if (outlined) SolidColor(Color.Black) else null,
                     strokeLineWidth = 1.8f,
                     strokeLineCap = StrokeCap.Round,
                     strokeLineJoin = StrokeJoin.Round,
