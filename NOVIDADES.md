@@ -1,5 +1,8 @@
 # Novidades do Torii
 
+## 3.20.2
+- Corrigido o "HTTP error 403" ao procurar por atualizações
+
 ## 3.20.1
 - "Para você" não sugere mais obras que já estão na sua estante com o nome em outro idioma
 - Na aba Você, a lista não passa mais por baixo do relógio do celular

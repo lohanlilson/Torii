@@ -210,7 +210,7 @@ object AboutScreen : Screen() {
                     }
                 }
             } catch (e: Exception) {
-                context.toast(e.message)
+                context.toast("Não foi possível procurar agora. Confira a internet e tente de novo.")
                 logcat(LogPriority.ERROR, e)
             } finally {
                 onFinish()
