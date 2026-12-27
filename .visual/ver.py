@@ -18,7 +18,12 @@ back=lambda:(sh('shell','input','keyevent','4'),time.sleep(1.5))
 def up(d=1200): sh('shell','input','swipe','500','1800','500',str(1800-d),'400'); time.sleep(1.5)
 start=lambda:(sh('shell','monkey','-p',PK,'-c','android.intent.category.LAUNCHER','1'),time.sleep(14))
 print(sh('root')); time.sleep(3); sh('wait-for-device')
-print(sh('shell','cmd','locale','set-app-locales',PK,'--user','0','--locales','pt-BR')); start(); shot('boas-vindas'); tap('Próximo'); shot('boas-vindas-2'); tap('Concluir') or tap('Começar'); time.sleep(5); shot('estante-vazia')
+root('setprop persist.sys.locale pt-BR; stop; sleep 2; start'); time.sleep(8); sh('wait-for-device')
+for _ in range(60):
+    if 'stopped' in sh('shell','getprop','init.svc.bootanim'): break
+    time.sleep(2)
+time.sleep(15); sh('root'); time.sleep(2); sh('shell','input','keyevent','82'); print(sh('shell','getprop','persist.sys.locale'))
+start(); shot('boas-vindas'); (tap('Próximo') or tap('Avançar') or tap('Next')); shot('boas-vindas-2'); tap('Concluir') or tap('Começar') or tap('Finalizar') or tap('Iniciar') or tap('Get started'); time.sleep(5); shot('estante-vazia')
 sh('shell','am','force-stop',PK)
 D=f'/data/data/{PK}/'; own=root(f'stat -c %U {D}').strip(); print('dono',own)
 print(root(f'ls {D}databases {D}shared_prefs'))

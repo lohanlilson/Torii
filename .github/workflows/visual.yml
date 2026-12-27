@@ -10,7 +10,11 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        id: apk
+        with: { path: app/build/outputs/apk/debug, key: "apk-${{ hashFiles('app/src/**', 'presentation-core/**', 'i18n/**', 'app/build.gradle.kts') }}" }
       - name: Compilar
+        if: steps.apk.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           ./gradlew :app:assembleDebug --no-daemon > log.txt 2>&1 || { grep -E "^e: |FAILED|went wrong" -A3 log.txt | head -120; exit 1; }
