@@ -61,6 +61,9 @@ import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.source.local.isLocal
+import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.library.components.ToriiEmptyLibrary
+import tachiyomi.presentation.core.components.ToriiButton
 
 data object LibraryTab : Tab {
 
@@ -165,17 +168,14 @@ data object LibraryTab : Tab {
                 }
                 state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
                     val handler = LocalUriHandler.current
-                    EmptyScreen(
-                        stringRes = MR.strings.information_empty_library,
-                        modifier = Modifier.padding(contentPadding),
-                        actions = listOf(
-                            EmptyScreenAction(
-                                stringRes = MR.strings.getting_started_guide,
-                                icon = MaterialSymbols.AutoMirroredRounded.Help,
-                                onClick = { handler.openUri(GETTING_STARTED_URL) },
-                            ),
-                        ),
-                    )
+                    ToriiEmptyLibrary(modifier = Modifier.padding(contentPadding)) {
+                        ToriiButton(
+                            text = stringResource(MR.strings.getting_started_guide),
+                            onClick = { handler.openUri(GETTING_STARTED_URL) },
+                            filled = false,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
                 }
                 else -> {
                     LibraryContent(

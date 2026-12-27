@@ -78,6 +78,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.theme.ToriiDisplayFont
+import tachiyomi.presentation.core.components.gold
 
 /**
  * Torii: "Mais avaliados" in Explorar. The best rated titles on AniList, endless while scrolling, by kind, genre and
@@ -409,6 +410,7 @@ private fun RatedRow(rank: Int, item: RatedTitle, onClick: () -> Unit) {
             fontWeight = FontWeight.Bold,
             // Smaller from 100 on, so the number stays in one line and the covers stay aligned
             fontSize = when {
+                rank <= 3 -> 26.sp
                 rank < 100 -> 20.sp
                 rank < 1000 -> 16.sp
                 else -> 12.sp
@@ -416,16 +418,16 @@ private fun RatedRow(rank: Int, item: RatedTitle, onClick: () -> Unit) {
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 1,
             softWrap = false,
-            color = colors.onSurfaceVariant,
+            color = if (rank <= 3) colors.gold else colors.onSurfaceVariant,
             modifier = Modifier.width(36.dp),
         )
         MangaCover.Book(data = item.cover, modifier = Modifier.width(64.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 text = item.title,
-                fontFamily = ToriiDisplayFont,
                 fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
+                lineHeight = 20.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -433,7 +435,7 @@ private fun RatedRow(rank: Int, item: RatedTitle, onClick: () -> Unit) {
                 item.score?.let {
                     Text(
                         text = "★ " + String.format(java.util.Locale("pt", "BR"), "%.1f", it / 10.0),
-                        color = colors.primary,
+                        color = colors.gold,
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -462,10 +464,10 @@ private fun RatedRow(rank: Int, item: RatedTitle, onClick: () -> Unit) {
             }
             if (item.inLibrary) {
                 Text(
-                    text = "NA ESTANTE",
-                    fontSize = 10.sp,
+                    text = "Na estante",
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = colors.primary,
+                    color = colors.gold,
                     modifier = Modifier
                         .border(1.dp, colors.primary)
                         .padding(horizontal = 4.dp, vertical = 1.dp),

@@ -118,6 +118,13 @@ import tachiyomi.presentation.core.icons.ToriiIcons
 import tachiyomi.presentation.core.theme.ToriiDisplayFont
 import tachiyomi.presentation.core.util.clickableNoIndication
 import tachiyomi.presentation.core.util.secondaryItemAlpha
+import androidx.compose.foundation.layout.width
+import tachiyomi.presentation.core.components.OnLacquer
+import tachiyomi.presentation.core.components.ToriiBoard
+import tachiyomi.presentation.core.components.ToriiRibbon
+import tachiyomi.presentation.core.components.lacquer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 
 @Composable
 fun MangaInfoBox(
@@ -129,29 +136,21 @@ fun MangaInfoBox(
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    unread: Int = 0,
 ) {
     Box(modifier = modifier) {
         // Manga & source info
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            if (!isTabletUi) {
-                MangaAndSourceTitlesSmall(
-                    appBarPadding = appBarPadding,
-                    manga = manga,
-                    source = source,
-                    isStubSource = isStubSource,
-                    onCoverClick = onCoverClick,
-                    doSearch = doSearch,
-                )
-            } else {
-                MangaAndSourceTitlesLarge(
-                    appBarPadding = appBarPadding,
-                    manga = manga,
-                    source = source,
-                    isStubSource = isStubSource,
-                    onCoverClick = onCoverClick,
-                    doSearch = doSearch,
-                )
-            }
+            MangaOnShelf(
+                appBarPadding = appBarPadding,
+                coverWidth = if (isTabletUi) 220.dp else 164.dp,
+                manga = manga,
+                source = source,
+                isStubSource = isStubSource,
+                unread = unread,
+                onCoverClick = onCoverClick,
+                doSearch = doSearch,
+            )
         }
     }
 }
@@ -252,71 +251,41 @@ fun ExpandableMangaDescription(
     }
 }
 
+/** Torii: the cover standing on its own shelf, with a light behind it, and what the title is about below. */
 @Composable
-private fun MangaAndSourceTitlesLarge(
+private fun MangaOnShelf(
     appBarPadding: Dp,
+    coverWidth: Dp,
     manga: Manga,
     source: Source,
     isStubSource: Boolean,
+    unread: Int,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        MangaCover.Book(
-            modifier = Modifier.fillMaxWidth(0.65f),
-            data = ImageRequest.Builder(LocalContext.current)
-                .data(manga)
-                .crossfade(true)
-                .build(),
-            contentDescription = stringResource(MR.strings.manga_cover),
-            onClick = onCoverClick,
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        MangaContentInfo(
-            title = manga.title,
-            author = manga.author,
-            artist = manga.artist,
-            status = manga.status,
-            manga = manga,
-            source = source,
-            isStubSource = isStubSource,
-            doSearch = doSearch,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-@Composable
-private fun MangaAndSourceTitlesSmall(
-    appBarPadding: Dp,
-    manga: Manga,
-    source: Source,
-    isStubSource: Boolean,
-    onCoverClick: () -> Unit,
-    doSearch: (query: String, global: Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Torii: cover on a paper mat, with the 完結 stamp when the series is finished
-        Box(modifier = Modifier.align(Alignment.Top)) {
-            Box(
-                modifier = Modifier
-                    .shadow(8.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                    .padding(6.dp),
-            ) {
+    val colors = MaterialTheme.colorScheme
+    // A little lighter than the cover on dark wood, so a dark cover glows too, and fainter on paper
+    val light = lerp(eu.kanade.presentation.manga.LocalCoverGlow.current ?: colors.primary, Color.White, 0.22f)
+    val glow = light.copy(alpha = if (colors.background.luminance() < 0.5f) 0.42f else 0.28f)
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    drawRect(
+                        Brush.radialGradient(
+                            colors = listOf(glow, Color.Transparent),
+                            center = Offset(size.width / 2f, size.height * 0.62f),
+                            radius = size.height * 0.72f,
+                        ),
+                    )
+                }
+                .padding(top = (appBarPadding - 8.dp).coerceAtLeast(0.dp)),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
+            Box(modifier = Modifier.width(coverWidth)) {
                 MangaCover.Book(
-                    modifier = Modifier.sizeIn(maxWidth = 118.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     data = ImageRequest.Builder(LocalContext.current)
                         .data(manga)
                         .crossfade(true)
@@ -324,31 +293,40 @@ private fun MangaAndSourceTitlesSmall(
                     contentDescription = stringResource(MR.strings.manga_cover),
                     onClick = onCoverClick,
                 )
-            }
-            if (manga.status == SManga.COMPLETED.toLong() || manga.status == SManga.PUBLISHING_FINISHED.toLong()) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 10.dp, y = 8.dp)
-                        .rotate(-6f)
-                        .size(42.dp)
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "完\n結",
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        fontFamily = ToriiDisplayFont,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.sp,
-                        lineHeight = 13.sp,
-                        textAlign = TextAlign.Center,
+                if (unread > 0) {
+                    ToriiRibbon(
+                        count = unread.toLong(),
+                        modifier = Modifier.align(Alignment.TopEnd).offset(x = (-12).dp, y = (-4).dp),
                     )
+                }
+                if (manga.status == SManga.COMPLETED.toLong() || manga.status == SManga.PUBLISHING_FINISHED.toLong()) {
+                    // The 完結 stamp, for finished series
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .offset(x = (-14).dp, y = (-14).dp)
+                            .rotate(-6f)
+                            .size(42.dp)
+                            .background(colors.lacquer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "完\n結",
+                            color = OnLacquer,
+                            fontFamily = ToriiDisplayFont,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp,
+                            lineHeight = 13.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
         }
+        ToriiBoard()
         Column(
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             MangaContentInfo(
@@ -360,6 +338,7 @@ private fun MangaAndSourceTitlesSmall(
                 source = source,
                 isStubSource = isStubSource,
                 doSearch = doSearch,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -383,8 +362,8 @@ private fun ColumnScope.MangaContentInfo(
         style = MaterialTheme.typography.titleLarge.copy(
             fontFamily = ToriiDisplayFont,
             fontWeight = FontWeight.ExtraBold,
-            fontSize = 24.sp,
-            lineHeight = 28.sp,
+            fontSize = 27.sp,
+            lineHeight = 32.sp,
         ),
         modifier = Modifier.clickableNoIndication(
             onLongClick = {
@@ -458,10 +437,9 @@ private fun ColumnScope.MangaContentInfo(
 
     Spacer(modifier = Modifier.height(2.dp))
 
-    Row(
-        modifier = Modifier.secondaryItemAlpha(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // Torii: the users' score from AniList or MangaUpdates
+        eu.kanade.presentation.manga.ToriiRatingRow(manga = manga, modifier = Modifier.padding(end = 12.dp))
         Icon(
             imageVector = when (status) {
                 SManga.ONGOING.toLong() -> ToriiIcons.Clock
@@ -493,8 +471,6 @@ private fun ColumnScope.MangaContentInfo(
             )
         }
     }
-    // Torii: the users' score from AniList or MangaUpdates
-    eu.kanade.presentation.manga.ToriiRatingRow(manga = manga, modifier = Modifier.padding(top = 2.dp))
     // Torii: when the next chapter is expected; a tap sets the interval
     val extras = eu.kanade.presentation.manga.LocalToriiMangaExtras.current
     extras.nextUpdateDays?.let { days ->

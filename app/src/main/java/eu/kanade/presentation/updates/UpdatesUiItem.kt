@@ -57,8 +57,8 @@ import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.icons.ToriiIcons
-import tachiyomi.presentation.core.theme.ToriiDisplayFont
 import tachiyomi.presentation.core.util.selectedBackground
+import tachiyomi.presentation.core.components.ToriiGroup
 
 internal fun LazyListScope.updatesLastUpdatedItem(
     lastUpdated: Long,
@@ -125,34 +125,8 @@ internal fun LazyListScope.updatesUiItems(
     ) { item ->
         when (item) {
             is UpdatesUiModel.Header -> {
-                // Torii: the day as a heading over a ruled line
-                val colors = MaterialTheme.colorScheme
-                Row(
-                    modifier = Modifier
-                        .animateItem()
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp)
-                        .drawBehind {
-                            drawLine(
-                                colors.onBackground,
-                                Offset(0f, size.height),
-                                Offset(size.width, size.height),
-                                2.dp.toPx(),
-                            )
-                        }
-                        .padding(bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(ToriiIcons.Bell, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
-                    Text(
-                        text = relativeDateText(item.date),
-                        fontFamily = ToriiDisplayFont,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp,
-                        color = colors.onBackground,
-                    )
-                }
+                // Torii: the day as a small gilded heading
+                ToriiGroup(text = relativeDateText(item.date), modifier = Modifier.animateItem())
             }
             is UpdatesUiModel.Group -> {
                 val selected = item.items.all { it.selected }
@@ -237,7 +211,7 @@ private fun UpdatesUiItem(
             .drawBehind {
                 drawLine(ruleColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
             }
-            .height(if (nested) 52.dp else 76.dp)
+            .height(if (nested) 52.dp else 86.dp)
             .padding(start = if (nested) 60.dp else 20.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -259,10 +233,10 @@ private fun UpdatesUiItem(
             if (!nested) {
                 Text(
                     text = update.mangaTitle,
-                    maxLines = 1,
-                    fontFamily = ToriiDisplayFont,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp,
+                    maxLines = 2,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.5.sp,
+                    lineHeight = 19.sp,
                     color = LocalContentColor.current.copy(alpha = textAlpha),
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -370,7 +344,7 @@ private fun UpdatesGroupItem(
             .drawBehind {
                 drawLine(colors.outlineVariant, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
             }
-            .height(76.dp)
+            .height(86.dp)
             .padding(start = 20.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -388,10 +362,10 @@ private fun UpdatesGroupItem(
         ) {
             Text(
                 text = update.mangaTitle,
-                maxLines = 1,
-                fontFamily = ToriiDisplayFont,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 15.sp,
+                maxLines = 2,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.5.sp,
+                lineHeight = 19.sp,
                 color = LocalContentColor.current.copy(alpha = if (unread == 0) DISABLED_ALPHA else 1f),
                 overflow = TextOverflow.Ellipsis,
             )

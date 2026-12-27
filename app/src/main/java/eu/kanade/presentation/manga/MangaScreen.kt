@@ -360,6 +360,7 @@ private fun MangaScreenSmallImpl(
                             isStubSource = remember { state.source is StubSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                            unread = chapters.count { !it.chapter.read } + extras.count { !it.chapter.read },
                         )
                     }
 
@@ -572,6 +573,7 @@ fun MangaScreenLargeImpl(
                             isStubSource = remember { state.source is StubSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                            unread = chapters.count { !it.chapter.read } + extras.count { !it.chapter.read },
                         )
                         ToriiReadRow(
                             favorite = state.manga.favorite,

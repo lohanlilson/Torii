@@ -35,6 +35,9 @@ import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.presentation.core.components.material.PullRefresh
 import kotlin.time.Duration.Companion.seconds
+import eu.kanade.presentation.category.visualName
+import tachiyomi.presentation.core.components.ToriiCurtains
+import tachiyomi.presentation.core.components.ToriiTab
 
 @Composable
 fun LibraryContent(
@@ -73,7 +76,21 @@ fun LibraryContent(
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }
 
-        // Torii: header with the new chapters and "Continuar lendo", hidden while searching or selecting
+        // Torii: the categories as curtains hanging from the rod, always in sight
+        if (showPageTabs && categories.isNotEmpty() && (categories.size > 1 || !categories.first().isSystemCategory)) {
+            LaunchedEffect(categories) {
+                if (categories.size <= pagerState.currentPage) {
+                    pagerState.scrollToPage(categories.size - 1)
+                }
+            }
+            ToriiCurtains(
+                tabs = categories.map { ToriiTab(it.visualName, getItemCountForCategory(it)?.toString()) },
+                selected = pagerState.currentPage.coerceAtMost(categories.lastIndex),
+                onSelect = { scope.launch { pagerState.animateScrollToPage(it) } },
+            )
+        }
+
+        // Torii: header with the new chapters, hidden while searching or selecting
         if (searchQuery.isNullOrEmpty() && selection.isEmpty()) {
             val allItems = remember(categories, getItemsForCategory) {
                 categories.flatMap(getItemsForCategory).distinctBy { it.id }
@@ -96,8 +113,6 @@ fun LibraryContent(
                 DisposableEffect(Unit) { onDispose { header.clear() } }
                 ToriiLibraryHeader(
                     allItems = allItems,
-                    onOpenManga = onClickManga,
-                    onResume = onResumeManga,
                     pageItems = pageItems,
                     otherTabs = otherTabs,
                     onOpenTab = { scope.launch { pagerState.animateScrollToPage(it) } },
@@ -105,26 +120,7 @@ fun LibraryContent(
             }
         }
 
-        val showRail = showPageTabs && categories.isNotEmpty() &&
-            (categories.size > 1 || !categories.first().isSystemCategory)
-        if (showRail) {
-            LaunchedEffect(categories) {
-                if (categories.size <= pagerState.currentPage) {
-                    pagerState.scrollToPage(categories.size - 1)
-                }
-            }
-        }
-
         Row(modifier = Modifier.weight(1f)) {
-            if (showRail) {
-                ToriiCategoryRail(
-                    categories = categories,
-                    currentPage = pagerState.currentPage.coerceAtMost(categories.lastIndex),
-                    getItemCountForCategory = getItemCountForCategory,
-                    onClick = { scope.launch { pagerState.animateScrollToPage(it) } },
-                )
-            }
-
             PullRefresh(
                 modifier = Modifier.weight(1f),
                 refreshing = isRefreshing,

@@ -1,7 +1,6 @@
 package eu.kanade.presentation.more.stats
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,9 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.more.stats.data.StatsData
 import tachiyomi.presentation.core.icons.ToriiIcons
 import tachiyomi.presentation.core.theme.ToriiDisplayFont
+import androidx.compose.foundation.shape.RoundedCornerShape
+import tachiyomi.presentation.core.components.ToriiBoard
+import tachiyomi.presentation.core.components.gold
 
 internal fun minutesText(minutes: Long): String = when {
     minutes < 60 -> "$minutes min"
@@ -47,7 +49,6 @@ internal fun ToriiReadingStats(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(ToriiIcons.Book, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
             Text("Sua leitura", fontFamily = ToriiDisplayFont, fontWeight = FontWeight.ExtraBold, fontSize = 24.sp)
         }
 
@@ -55,14 +56,13 @@ internal fun ToriiReadingStats(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surfaceContainerLowest)
-                .border(1.dp, colors.outlineVariant)
+                .background(colors.surfaceContainer, RoundedCornerShape(8.dp))
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("META DA SEMANA", fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = colors.primary)
+                    Text("Meta da semana", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.gold)
                     Text(
                         "${data.weekChapters} de ${data.weeklyGoal} capítulos",
                         fontFamily = ToriiDisplayFont,
@@ -88,7 +88,7 @@ internal fun ToriiReadingStats(
                     modifier = Modifier
                         .fillMaxWidth(progress)
                         .fillMaxHeight()
-                        .background(colors.primary),
+                        .background(colors.gold),
                 )
             }
             Text(
@@ -104,35 +104,50 @@ internal fun ToriiReadingStats(
 
         // Last 7 days
         val max = (data.lastDays.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(110.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            data.lastDays.forEachIndexed { index, (day, count) ->
-                val isToday = index == data.lastDays.lastIndex
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Bottom,
-                ) {
-                    Text(if (count > 0) "$count" else "", fontSize = 11.sp, color = colors.onSurfaceVariant)
-                    Box(
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                data.lastDays.forEachIndexed { index, (_, count) ->
+                    Column(
                         modifier = Modifier
-                            .padding(vertical = 4.dp)
-                            .width(18.dp)
-                            .height((60f * count / max).coerceAtLeast(2f).dp)
-                            .background(if (isToday) colors.primary else colors.onBackground.copy(alpha = 0.75f)),
-                    )
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom,
+                    ) {
+                        Text(if (count > 0) "$count" else "", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .width(26.dp)
+                                .height((78f * count / max).coerceAtLeast(2f).dp)
+                                .background(
+                                    if (index == data.lastDays.lastIndex) colors.primary else colors.primaryContainer,
+                                    RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp),
+                                ),
+                        )
+                    }
+                }
+            }
+            ToriiBoard()
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                data.lastDays.forEachIndexed { index, (day, _) ->
+                    val isToday = index == data.lastDays.lastIndex
                     Text(
                         day,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isToday) colors.primary else colors.onSurfaceVariant,
+                        color = if (isToday) colors.gold else colors.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -165,7 +180,7 @@ internal fun ToriiReadingStats(
                             fontFamily = ToriiDisplayFont,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 20.sp,
-                            color = colors.outlineVariant,
+                            color = colors.gold,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -194,11 +209,11 @@ private fun Period(label: String, chapters: Int, minutes: Long, modifier: Modifi
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier
-            .border(1.dp, colors.outlineVariant)
+            .background(colors.surfaceContainer, RoundedCornerShape(8.dp))
             .padding(12.dp),
     ) {
-        Text(label.uppercase(), fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = colors.onSurfaceVariant)
-        Text("$chapters caps.", fontFamily = ToriiDisplayFont, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.onSurfaceVariant)
+        Text("$chapters caps.", fontFamily = ToriiDisplayFont, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, color = colors.gold)
         Text(minutesText(minutes), fontSize = 12.sp, color = colors.onSurfaceVariant)
     }
 }

@@ -63,6 +63,10 @@ import tachiyomi.presentation.core.util.clearFocusOnSoftKeyboardHide
 import tachiyomi.presentation.core.util.runOnEnterKeyPressed
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import tachiyomi.presentation.core.util.showSoftKeyboard
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.ProvideTextStyle
+import tachiyomi.presentation.core.components.ToriiRod
 
 @Composable
 fun AppBar(
@@ -151,7 +155,15 @@ fun AppBar(
                     }
                 }
             },
-            title = titleContent,
+            title = {
+                // Torii: the main pages have a larger title than the ones opened from them
+                ProvideTextStyle(
+                    MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = if (navigateUp == null && !isActionMode) 28.sp else 22.sp,
+                    ),
+                ) { titleContent() }
+            },
             actions = actions,
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceColorAtElevation(
@@ -160,6 +172,10 @@ fun AppBar(
             ),
             scrollBehavior = scrollBehavior,
         )
+        // Torii: the gilded rod; bars with a color of their own (reader, manga) go without it
+        if (backgroundColor == null) {
+            Box(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) { ToriiRod() }
+        }
     }
 }
 

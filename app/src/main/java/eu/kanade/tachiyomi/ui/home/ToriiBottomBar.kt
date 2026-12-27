@@ -31,6 +31,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tachiyomi.presentation.core.icons.ToriiIcons
+import androidx.compose.ui.graphics.Color
+import tachiyomi.presentation.core.components.OnLacquer
+import tachiyomi.presentation.core.components.gold
+import tachiyomi.presentation.core.components.lacquer
 
 /**
  * Torii: bottom bar on paper (or ink), icons with their names, a red dot under the open tab and, in the middle, the
@@ -47,9 +51,9 @@ fun ToriiBottomBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.background)
+            .background(colors.surfaceContainer)
             .drawBehind {
-                drawLine(colors.onBackground, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 2.dp.toPx())
+                drawLine(colors.gold, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 2.dp.toPx())
             }
             .navigationBarsPadding(),
     ) {
@@ -71,20 +75,17 @@ fun ToriiBottomBar(
                 .offset(y = (-22).dp)
                 .size(62.dp)
                 .clip(CircleShape)
-                .background(colors.onBackground)
-                .padding(2.dp)
+                .background(colors.gold)
+                .padding(3.dp)
                 .clip(CircleShape)
-                .background(colors.background)
-                .padding(4.dp)
-                .clip(CircleShape)
-                .background(colors.primary)
+                .background(colors.lacquer)
                 .clickable(role = Role.Button, onClickLabel = centerDescription, onClick = onCenterClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = ToriiIcons.Torii,
                 contentDescription = centerDescription,
-                tint = colors.onPrimary,
+                tint = OnLacquer,
                 modifier = Modifier.size(28.dp),
             )
         }
@@ -102,7 +103,7 @@ data class ToriiBarItem(
 @Composable
 private fun BarItem(item: ToriiBarItem) {
     val colors = MaterialTheme.colorScheme
-    val color = if (item.selected) colors.onBackground else colors.onSurfaceVariant
+    val color = if (item.selected) colors.gold else colors.onSurfaceVariant
     Column(
         modifier = Modifier
             .width(68.dp)
@@ -130,7 +131,7 @@ private fun BarItem(item: ToriiBarItem) {
             modifier = Modifier
                 .size(5.dp)
                 .clip(CircleShape)
-                .background(if (item.selected) colors.primary else colors.background),
+                .background(if (item.selected) colors.gold else Color.Transparent),
         )
     }
 }

@@ -15,13 +15,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +44,9 @@ import tachiyomi.domain.manga.model.MangaCover as MangaCoverData
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.icons.ToriiIcons
 import tachiyomi.presentation.core.theme.ToriiDisplayFont
+import tachiyomi.presentation.core.components.ToriiBoard
+import tachiyomi.presentation.core.components.ToriiButton
+import tachiyomi.presentation.core.components.gold
 
 /**
  * Torii: every source that has the manga, the furthest first, to tick the ones it should follow. "Procurar pelo
@@ -82,31 +82,21 @@ class JoinSourceScreen(private val mangaId: Long) : Screen() {
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OutlinedButton(
+                    ToriiButton(
+                        text = "Procurar pelo nome",
                         onClick = { navigator.push(JoinSourceSearchScreen(mangaId)) },
-                        shape = RoundedCornerShape(2.dp),
+                        filled = false,
                         modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(ToriiIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text("Procurar pelo nome", modifier = Modifier.padding(start = 6.dp))
-                    }
-                    Button(
+                    )
+                    ToriiButton(
+                        text = when (state.selected.size) {
+                            0 -> "Salvar"
+                            1 -> "Juntar 1 fonte"
+                            else -> "Juntar ${state.selected.size} fontes"
+                        },
                         onClick = viewModel::save,
-                        shape = RoundedCornerShape(2.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.onBackground,
-                            contentColor = colors.background,
-                        ),
                         modifier = Modifier.weight(1f),
-                    ) {
-                        Text(
-                            when (state.selected.size) {
-                                0 -> "Salvar"
-                                1 -> "Juntar 1 fonte"
-                                else -> "Juntar ${state.selected.size} fontes"
-                            },
-                        )
-                    }
+                    )
                 }
             },
         ) { padding ->
@@ -135,7 +125,7 @@ class JoinSourceScreen(private val mangaId: Long) : Screen() {
                         )
                         Text(
                             "Marque as fontes que devem acompanhar este mangá. Os capítulos que elas tiverem à " +
-                                "frente aparecem no Sumário.",
+                                "frente aparecem na lista de capítulos.",
                             fontSize = 13.sp,
                             color = colors.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp),
@@ -162,13 +152,7 @@ class JoinSourceScreen(private val mangaId: Long) : Screen() {
                             )
                         }
                     }
-                    Row(
-                        modifier = Modifier
-                            .padding(horizontal = 20.dp)
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .drawBehind { drawRect(colors.onBackground) },
-                    ) {}
+                    ToriiBoard()
                 }
                 items(state.candidates, key = { it.manga.id }) { candidate ->
                     val selected = candidate.manga.id in state.selected
@@ -220,14 +204,14 @@ class JoinSourceScreen(private val mangaId: Long) : Screen() {
                                 fontFamily = ToriiDisplayFont,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 15.sp,
-                                color = if (ahead) colors.primary else colors.onBackground,
+                                color = if (ahead) colors.gold else colors.onBackground,
                             )
                             if (ahead && state.ownLatest != null) {
                                 val diff = candidate.latest!! - state.ownLatest!!
                                 Text(
                                     "+${number(diff)} à frente",
                                     fontSize = 11.sp,
-                                    color = colors.primary,
+                                    color = colors.gold,
                                     fontWeight = FontWeight.Bold,
                                 )
                             } else {

@@ -14,6 +14,10 @@ import androidx.compose.ui.semantics.Role
 import coil3.compose.AsyncImage
 import eu.kanade.presentation.util.rememberResourceBitmapPainter
 import eu.kanade.tachiyomi.R
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.dp
 
 enum class MangaCover(val ratio: Float) {
     Square(1f / 1f),
@@ -25,7 +29,7 @@ enum class MangaCover(val ratio: Float) {
         data: Any?,
         modifier: Modifier = Modifier,
         contentDescription: String = "",
-        shape: Shape = MaterialTheme.shapes.extraSmall,
+        shape: Shape = if (this == Book) BookShape else MaterialTheme.shapes.extraSmall,
         onClick: (() -> Unit)? = null,
     ) {
         AsyncImage(
@@ -36,6 +40,7 @@ enum class MangaCover(val ratio: Float) {
             modifier = modifier
                 .aspectRatio(ratio)
                 .clip(shape)
+                .then(if (this == Book) Spine else Modifier)
                 .then(
                     if (onClick != null) {
                         Modifier.clickable(
@@ -49,6 +54,15 @@ enum class MangaCover(val ratio: Float) {
             contentScale = ContentScale.Crop,
         )
     }
+}
+
+/** Torii: a cover is a book standing on the shelf, straight at the spine and rounded at the other side. */
+private val BookShape = RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp, topEnd = 5.dp, bottomEnd = 5.dp)
+
+private val Spine = Modifier.drawWithContent {
+    drawContent()
+    val x = (size.width * 0.05f).coerceAtMost(7.dp.toPx())
+    drawLine(Color.Black.copy(alpha = 0.28f), Offset(x, 0f), Offset(x, size.height), (size.width * 0.016f).coerceIn(1f, 6f))
 }
 
 private val CoverPlaceholderColor = Color(0x1F888888)

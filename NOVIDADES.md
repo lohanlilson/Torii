@@ -1,5 +1,13 @@
 # Novidades do Torii
 
+## 4.0.0
+- Visual novo no aplicativo inteiro: suas obras ficam em prateleiras de laca vermelha com filete dourado, no tema escuro e no claro
+- Uma fita em cada capa mostra quantos capítulos novos a obra tem. Prefere a lista? Está em Filtrar, na aba Visualizar
+- As abas viraram cortinas de loja japonesa, e as categorias da Estante passaram para o alto
+- Página da obra com a capa na prateleira, e a luz atrás dela usa a cor da capa
+- Aba Você em uma tela só. Sobre e Ajuda ficam em Configurações
+- Corrigido: em instalações novas, o Torii fechava na segunda tela de boas-vindas
+
 ## 3.20.3
 - Mais avaliados: a posição não quebra mais em duas linhas a partir do 100
 

@@ -1,12 +1,10 @@
 package eu.kanade.presentation.manga.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -53,6 +51,8 @@ import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.icons.ToriiIcons
 import tachiyomi.presentation.core.theme.ToriiDisplayFont
 import tachiyomi.presentation.core.util.selectedBackground
+import androidx.compose.ui.draw.drawBehind
+import tachiyomi.presentation.core.components.gold
 
 @Composable
 fun MangaChapterListItem(
@@ -99,7 +99,7 @@ fun MangaChapterListItem(
         swipeThreshold = swipeActionThreshold,
         backgroundUntilSwipeThreshold = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
-        // Torii: each chapter as a line of a book's table of contents: number, title, dots, date
+        // Torii: the number in gold, then the title with the date and the source under it
         val colors = MaterialTheme.colorScheme
         val muted = colors.onSurfaceVariant
         Row(
@@ -109,17 +109,27 @@ fun MangaChapterListItem(
                     onClick = onClick,
                     onLongClick = onLongClick,
                 )
-                .padding(start = 20.dp, top = 10.dp, end = 8.dp, bottom = 10.dp),
+                .drawBehind {
+                    val inset = 20.dp.toPx()
+                    drawLine(
+                        colors.outlineVariant,
+                        Offset(inset, size.height),
+                        Offset(size.width - inset, size.height),
+                        1.dp.toPx(),
+                    )
+                }
+                .padding(start = 20.dp, top = 10.dp, end = 12.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(modifier = Modifier.width(44.dp)) {
+            Box(modifier = Modifier.width(58.dp)) {
                 Text(
                     text = chapterNumber ?: "·",
                     fontFamily = ToriiDisplayFont,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp,
+                    fontSize = if ((chapterNumber?.length ?: 0) > 3) 16.sp else 21.sp,
                     maxLines = 1,
-                    color = if (read) muted.copy(alpha = DISABLED_ALPHA) else colors.primary,
+                    softWrap = false,
+                    color = if (read) muted.copy(alpha = DISABLED_ALPHA) else colors.gold,
                 )
                 if (bookmark) {
                     Icon(
@@ -136,46 +146,23 @@ fun MangaChapterListItem(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    val shown = remember(title, chapterNumber) { tocTitle(title, chapterNumber) }
+                val shown = remember(title, chapterNumber) { tocTitle(title, chapterNumber) }
+                Text(
+                    text = shown,
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    color = if (read) muted.copy(alpha = DISABLED_ALPHA) else colors.onBackground,
+                )
+                if (date != null || readProgress != null || scanlator != null) {
                     Text(
-                        text = shown,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                        color = if (read) muted.copy(alpha = DISABLED_ALPHA) else colors.onBackground,
-                    )
-                    val dots = colors.outlineVariant
-                    Canvas(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 6.dp)
-                            .height(4.dp),
-                    ) {
-                        val r = 1.dp.toPx()
-                        var x = r
-                        while (x < size.width) {
-                            drawCircle(dots, radius = r, center = Offset(x, size.height - r))
-                            x += 5.dp.toPx()
-                        }
-                    }
-                    if (date != null) {
-                        Text(
-                            text = date,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            color = muted.copy(alpha = if (read) DISABLED_ALPHA else 1f),
-                        )
-                    }
-                }
-                if (readProgress != null || scanlator != null) {
-                    Text(
-                        text = listOfNotNull(readProgress, scanlator).joinToString(" · "),
+                        text = listOfNotNull(date, readProgress, scanlator).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = muted.copy(alpha = if (read) DISABLED_ALPHA else SECONDARY_ALPHA),
+                        color = muted.copy(alpha = if (read) DISABLED_ALPHA else 1f),
                     )
                 }
             }

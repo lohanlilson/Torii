@@ -37,6 +37,8 @@ import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.presentation.core.icons.ToriiIcons
+import tachiyomi.presentation.core.components.ToriiButton
+import tachiyomi.presentation.core.components.gold
 
 /** Torii: a chapter of a joined source that the manga's own source doesn't have yet. */
 @Immutable
@@ -118,39 +120,27 @@ internal fun ToriiReadRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, top = 16.dp, end = 16.dp),
+            .padding(start = 20.dp, top = 16.dp, end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Button(
+        val number = next?.takeIf { it >= 0 }?.let { " · Cap. " + formatNumber(it) }.orEmpty()
+        ToriiButton(
+            text = when {
+                next == null -> "Tudo lido"
+                extras.started -> "Continuar$number"
+                else -> "Começar$number"
+            },
             onClick = onContinueReading,
+            icon = ToriiIcons.Play.takeIf { next != null },
             enabled = next != null,
-            shape = RoundedCornerShape(4.dp),
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp),
-        ) {
-            if (next != null) {
-                Icon(ToriiIcons.Play, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-            val number = next?.takeIf { it >= 0 }?.let { " · Cap. " + formatNumber(it) }.orEmpty()
-            Text(
-                text = when {
-                    next == null -> "Tudo lido"
-                    extras.started -> "Continuar$number"
-                    else -> "Começar$number"
-                },
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
+            modifier = Modifier.weight(1f),
+        )
         Box(
             modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .border(1.dp, if (favorite) colors.primary else colors.outline, RoundedCornerShape(4.dp))
+                .size(52.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .border(1.5.dp, colors.gold, RoundedCornerShape(8.dp))
                 .combinedClickable(
                     role = Role.Button,
                     onClick = onAddToLibraryClicked,
@@ -182,7 +172,7 @@ internal fun ToriiSourcesLine(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 8.dp, top = 6.dp),
+            .padding(start = 20.dp, end = 12.dp, top = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

@@ -42,6 +42,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.secondaryItemAlpha
+import tachiyomi.presentation.core.components.ToriiBoard
+import tachiyomi.presentation.core.components.gold
 
 @Composable
 fun ChapterTransition(
@@ -124,6 +126,9 @@ private fun TransitionText(
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 )
             }
+
+            // Torii: a shelf between the chapter that ended and the next one
+            ToriiBoard()
 
             Spacer(Modifier.height(VerticalSpacerSize))
 
@@ -208,6 +213,7 @@ private fun ChapterHeaderText(
         text = text,
         modifier = modifier,
         style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.gold,
     )
 }
 

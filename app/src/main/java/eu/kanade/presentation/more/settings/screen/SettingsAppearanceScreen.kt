@@ -165,7 +165,7 @@ object SettingsAppearanceScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.coverColors,
                     title = "Cores da capa na página do mangá",
-                    subtitle = "A página de cada obra usa as cores da capa dela",
+                    subtitle = "A luz atrás da capa, na página da obra, usa a cor dela",
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.imagesInDescription,

@@ -2,31 +2,29 @@ package eu.kanade.presentation.manga
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
-import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.ktx.DynamicScheme
-import com.materialkolor.toColorScheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tachiyomi.domain.manga.model.Manga
 import java.util.concurrent.ConcurrentHashMap
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+
+/** The light behind the cover on the manga's page; null for the app's own. */
+val LocalCoverGlow = compositionLocalOf<Color?> { null }
 
 /**
- * Torii: the manga screen takes the colors of the cover (purple for a purple cover, pink for a pink one), in light
- * and dark. A cover with no clear color (black and white, greys) keeps the app's own colors.
+ * Torii: the light behind the cover takes its color (purple for a purple cover, pink for a pink one). A cover with no
+ * clear color (black and white, greys) keeps the app's own.
  */
 @Composable
 fun ToriiCoverTheme(manga: Manga, enabled: Boolean, content: @Composable () -> Unit) {
@@ -42,25 +40,7 @@ fun ToriiCoverTheme(manga: Manga, enabled: Boolean, content: @Composable () -> U
             if (value != null) seeds[key] = value!! else misses.add(key)
         }
     }
-    val base = MaterialTheme.colorScheme
-    val dark = base.background.luminance() < 0.5f
-    val scheme = remember(seed, dark) {
-        seed?.let {
-            DynamicScheme(
-                seedColor = it,
-                isDark = dark,
-                specVersion = ColorSpec.SpecVersion.SPEC_2025,
-                style = PaletteStyle.TonalSpot,
-            ).toColorScheme(isAmoled = false)
-        }
-    }
-    if (scheme == null) {
-        content()
-    } else {
-        MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-            content()
-        }
-    }
+    CompositionLocalProvider(LocalCoverGlow provides seed) { content() }
 }
 
 private val seeds = ConcurrentHashMap<String, Color>()

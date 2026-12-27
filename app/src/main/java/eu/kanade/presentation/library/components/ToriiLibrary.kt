@@ -59,6 +59,15 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.alpha
+import tachiyomi.presentation.core.components.BadgeGroup
+import tachiyomi.presentation.core.components.ToriiBoard
+import tachiyomi.presentation.core.components.ToriiRibbon
+import tachiyomi.presentation.core.components.ToriiTag
+import tachiyomi.presentation.core.components.gold
 
 /** Torii: green of the "up to date" check, readable on paper and on ink. */
 private val UpToDate = Color(0xFF7FA376)
@@ -71,15 +80,10 @@ private fun LibraryManga.cover() = MangaCoverData(
     lastModified = manga.coverLastModified,
 )
 
-/**
- * The top of the shelf: 棚 Estante, how many new chapters there are and the "Continuar lendo" card for the manga read
- * last that still has chapters to read.
- */
+/** What's new on the open tab, and in the others with a shortcut to them. */
 @Composable
 internal fun ToriiLibraryHeader(
     allItems: List<LibraryItem>,
-    onOpenManga: (Long) -> Unit,
-    onResume: (LibraryManga) -> Unit,
     pageItems: List<LibraryItem> = allItems,
     otherTabs: List<Triple<String, Long, Int>> = emptyList(),
     onOpenTab: (Int) -> Unit = {},
@@ -88,47 +92,23 @@ internal fun ToriiLibraryHeader(
     // Counts the tab on screen; news in the other tabs are shown apart, with a shortcut
     val newChapters = pageItems.sumOf { it.unreadCount }
     val titlesWithNew = pageItems.count { it.unreadCount > 0 }
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("棚", fontFamily = ToriiDisplayFont, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, color = colors.primary)
-            Text(
-                "Estante",
-                fontFamily = ToriiDisplayFont,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 40.sp,
-                lineHeight = 42.sp,
-                color = colors.onBackground,
-            )
-        }
-        Row(
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(ToriiIcons.Bell, contentDescription = null, tint = colors.primary, modifier = Modifier.size(15.dp))
-            Text(
-                text = when {
-                    newChapters == 0L -> "Tudo em dia na sua estante"
-                    titlesWithNew == 1 -> "$newChapters ${if (newChapters == 1L) "capítulo novo" else "capítulos novos"} em 1 título"
-                    else -> "$newChapters capítulos novos em $titlesWithNew títulos"
-                },
-                fontSize = 13.sp,
-                color = colors.onSurfaceVariant,
-            )
-        }
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
+        Text(
+            text = when {
+                newChapters == 0L -> "Tudo em dia na sua estante"
+                titlesWithNew == 1 -> "$newChapters ${if (newChapters == 1L) "capítulo novo" else "capítulos novos"} em 1 título"
+                else -> "$newChapters capítulos novos em $titlesWithNew títulos"
+            },
+            fontSize = 13.sp,
+            color = colors.onSurfaceVariant,
+        )
         otherTabs.forEach { (name, count, page) ->
             Text(
                 text = "+ $count ${if (count == 1L) "capítulo novo" else "capítulos novos"} em $name  ›",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                color = colors.primary,
-                modifier = Modifier
-                    .padding(start = 41.dp, end = 20.dp, top = 2.dp)
-                    .clickable { onOpenTab(page) },
+                color = colors.gold,
+                modifier = Modifier.clickable { onOpenTab(page) }.padding(vertical = 3.dp),
             )
         }
         val duplicates = remember(allItems) { duplicateIds(allItems).size }
@@ -137,102 +117,186 @@ internal fun ToriiLibraryHeader(
                 text = "$duplicates entradas repetidas na estante (mesmo título em fontes diferentes)",
                 fontSize = 12.sp,
                 color = colors.primary,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp),
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
-        // Torii: no "Continuar lendo" card; the red torii button below opens the last chapter read
-        Box(
-            modifier = Modifier
-                .padding(start = 20.dp, end = 20.dp, top = 14.dp)
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(colors.onBackground),
-        )
     }
 }
 
-/** The categories as a vertical ruler at the left of the shelf, each with its symbol. */
+/**
+ * Torii: the shelf itself. The covers stand in rows on lacquered boards, each with a ribbon for its new chapters, and
+ * the names are under the board.
+ */
 @Composable
-internal fun ToriiCategoryRail(
-    categories: List<Category>,
-    currentPage: Int,
-    getItemCountForCategory: (Category) -> Int?,
-    onClick: (Int) -> Unit,
+internal fun ToriiShelfGrid(
+    items: List<LibraryItem>,
+    columns: Int,
+    showTitle: Boolean,
+    showInfo: Boolean,
+    contentPadding: PaddingValues,
+    selection: Set<Long>,
+    onClick: (LibraryManga) -> Unit,
+    onLongClick: (LibraryManga) -> Unit,
+    onClickContinueReading: ((LibraryManga) -> Unit)?,
+    searchQuery: String?,
+    onGlobalSearchClicked: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxHeight()
-            .verticalScroll(rememberScrollState())
-            .padding(top = 8.dp, start = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        categories.forEachIndexed { index, category ->
-            val selected = index == currentPage
-            val tint = if (selected) colors.primary else colors.onSurfaceVariant
-            val count = getItemCountForCategory(category)
-            Column(
-                modifier = Modifier
-                    .width(44.dp)
-                    .drawBehind {
-                        if (selected) {
-                            val x = size.width - 1.5.dp.toPx()
-                            drawLine(colors.primary, Offset(x, 0f), Offset(x, size.height), strokeWidth = 3.dp.toPx())
-                        }
-                    }
-                    .combinedClickable(role = Role.Tab, onClick = { onClick(index) })
-                    .padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(categoryIcon(category.visualName), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-                VerticalText(
-                    text = if (count != null) "${category.visualName}  $count" else category.visualName,
-                    color = if (selected) colors.onBackground else colors.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-private fun categoryIcon(name: String): ImageVector {
-    val key = Normalizer.normalize(name.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
-    return when {
-        key.startsWith("lend") || key.startsWith("reading") -> ToriiIcons.Book
-        key.startsWith("favorit") -> ToriiIcons.Heart
-        key.startsWith("conclu") || key.startsWith("complet") || key.startsWith("lido") ||
-            key.startsWith("finaliz") -> ToriiIcons.Check
-        key.startsWith("padr") || key == "default" -> ToriiIcons.Shelf
-        else -> ToriiIcons.Bookmark
-    }
-}
-
-/** Text written from bottom to top, like the spine labels of a book. */
-@Composable
-private fun VerticalText(text: String, color: Color) {
-    Text(
-        text = text,
-        color = color,
-        fontFamily = ToriiDisplayFont,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 14.sp,
-        maxLines = 1,
-        softWrap = false,
-        modifier = Modifier
-            .layout { measurable, _ ->
-                val placeable = measurable.measure(Constraints())
-                layout(placeable.height, placeable.width) {
-                    placeable.place(
-                        x = (placeable.height - placeable.width) / 2,
-                        y = (placeable.width - placeable.height) / 2,
+    val context = androidx.compose.ui.platform.LocalContext.current
+    remember { eu.kanade.tachiyomi.data.library.ToriiAltSources.load(context) }
+    val findings by eu.kanade.tachiyomi.data.library.ToriiAltSources.findings.collectAsState()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val perRow = if (columns > 0) columns else (maxWidth / 124.dp).toInt().coerceAtLeast(2)
+        val rows = remember(items, perRow) { items.chunked(perRow) }
+        val gap = if (perRow > 4) 8.dp else 14.dp
+        FastScrollLazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding + PaddingValues(top = 18.dp, bottom = 24.dp),
+        ) {
+            if (!searchQuery.isNullOrEmpty()) {
+                item {
+                    GlobalSearchItem(
+                        modifier = Modifier.fillMaxWidth(),
+                        searchQuery = searchQuery,
+                        onClick = onGlobalSearchClicked,
                     )
                 }
             }
-            .rotate(-90f),
-    )
+            items(items = rows, key = { row -> row.first().id }, contentType = { "torii_shelf_row" }) { row ->
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 22.dp)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                    ) {
+                        row.forEach { item ->
+                            ShelfBook(
+                                item = item,
+                                selected = item.id in selection,
+                                onClick = { onClick(item.libraryManga) },
+                                onLongClick = { onLongClick(item.libraryManga) },
+                                onClickContinueReading = onClickContinueReading
+                                    ?.takeIf { item.unreadCount > 0 }
+                                    ?.let { { it(item.libraryManga) } },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                    ToriiBoard()
+                    if (showTitle) {
+                        Row(
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 9.dp),
+                            horizontalArrangement = Arrangement.spacedBy(gap),
+                        ) {
+                            row.forEach { item ->
+                                ShelfLabel(
+                                    item = item,
+                                    finding = findings[item.id],
+                                    showInfo = showInfo,
+                                    onClick = { onClick(item.libraryManga) },
+                                    onLongClick = { onLongClick(item.libraryManga) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
-/** The shelf as a numbered list: number, cover, title, chapters and age, and the red stamp with what's new. */
+@Composable
+private fun ShelfBook(
+    item: LibraryItem,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onClickContinueReading: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(modifier = modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+        MangaCover.Book(
+            data = item.libraryManga.cover(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (selected) Modifier.border(3.dp, colors.gold).alpha(0.7f) else Modifier),
+        )
+        if (item.unreadCount > 0) {
+            ToriiRibbon(
+                count = item.unreadCount,
+                modifier = Modifier.align(Alignment.TopEnd).offset(x = (-8).dp, y = (-4).dp),
+            )
+        }
+        BadgeGroup(modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 6.dp)) {
+            DownloadsBadge(count = item.badges.downloadCount)
+            LanguageBadge(isLocal = item.badges.isLocal, sourceLanguage = item.badges.sourceLanguage)
+        }
+        if (onClickContinueReading != null) {
+            ContinueReadingButton(
+                size = 32.dp,
+                iconSize = 20.dp,
+                onClick = onClickContinueReading,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShelfLabel(
+    item: LibraryItem,
+    finding: eu.kanade.tachiyomi.data.library.AltFinding?,
+    showInfo: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val manga = item.libraryManga
+    Column(modifier = modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+        Text(
+            text = manga.manga.title,
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = colors.onBackground,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!showInfo) return@Column
+        Row(modifier = Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            eu.kanade.presentation.manga.rememberToriiScore(manga.manga)?.let {
+                Text("★ ${it.text}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.gold, maxLines = 1)
+            }
+            Text(
+                text = "${manga.readCount}/${manga.totalChapters}",
+                fontSize = 12.sp,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (finding != null) {
+            Text(
+                text = if (finding.reserve) {
+                    "Continua em ${finding.sourceName}"
+                } else {
+                    "Cap. ${finding.latestText} em ${finding.sourceName}"
+                },
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.primary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The shelf as a list: cover, title, score, chapters and age, and the red tag with what's new. */
 @Composable
 internal fun ToriiLibraryList(
     items: List<LibraryItem>,
@@ -249,7 +313,7 @@ internal fun ToriiLibraryList(
     val duplicates = remember(items) { duplicateIds(items) }
     FastScrollLazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = contentPadding + PaddingValues(start = 10.dp, end = 20.dp, bottom = 24.dp),
+        contentPadding = contentPadding + PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
     ) {
         item {
             if (!searchQuery.isNullOrEmpty()) {
@@ -261,9 +325,7 @@ internal fun ToriiLibraryList(
             }
         }
         items(items = items, key = { it.id }, contentType = { "torii_library_row" }) { item ->
-            val index = items.indexOf(item) + 1
             ToriiLibraryRow(
-                index = index,
                 item = item,
                 finding = findings[item.id],
                 duplicate = item.id in duplicates,
@@ -277,7 +339,6 @@ internal fun ToriiLibraryList(
 
 @Composable
 private fun ToriiLibraryRow(
-    index: Int,
     item: LibraryItem,
     finding: eu.kanade.tachiyomi.data.library.AltFinding?,
     duplicate: Boolean,
@@ -299,22 +360,13 @@ private fun ToriiLibraryRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = index.toString().padStart(2, '0'),
-            fontFamily = ToriiDisplayFont,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 22.sp,
-            color = colors.outlineVariant,
-            modifier = Modifier.width(32.dp),
-        )
-        MangaCover.Book(data = manga.cover(), modifier = Modifier.width(44.dp))
+        MangaCover.Book(data = manga.cover(), modifier = Modifier.width(48.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = manga.manga.title,
-                fontFamily = ToriiDisplayFont,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 fontSize = 16.sp,
-                lineHeight = 19.sp,
+                lineHeight = 20.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 color = colors.onBackground,
@@ -325,7 +377,7 @@ private fun ToriiLibraryRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 eu.kanade.presentation.manga.rememberToriiScore(manga.manga)?.let {
-                    Text("★ ${it.text}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.primary, maxLines = 1)
+                    Text("★ ${it.text}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.gold, maxLines = 1)
                 }
                 Meta(ToriiIcons.Book, "${manga.readCount}/${manga.totalChapters}")
                 manga.latestUpload?.let { Meta(ToriiIcons.Clock, it.ago()) }
@@ -373,21 +425,7 @@ private fun ToriiLibraryRow(
             }
         }
         if (item.unreadCount > 0) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .rotate(-8f)
-                    .border(2.dp, colors.primary, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (item.unreadCount > 99) "99+" else "+${item.unreadCount}",
-                    fontFamily = ToriiDisplayFont,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = if (item.unreadCount > 9) 11.sp else 13.sp,
-                    color = colors.primary,
-                )
-            }
+            ToriiTag(if (item.unreadCount > 999) "999+" else item.unreadCount.toString())
         } else {
             Box(modifier = Modifier.size(34.dp), contentAlignment = Alignment.Center) {
                 Icon(ToriiIcons.Check, contentDescription = "Em dia", tint = UpToDate, modifier = Modifier.size(18.dp))

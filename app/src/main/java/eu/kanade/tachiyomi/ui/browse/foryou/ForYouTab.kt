@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -73,6 +72,8 @@ import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.theme.ToriiDisplayFont
+import tachiyomi.presentation.core.components.ToriiShelfGap
+import tachiyomi.presentation.core.components.ToriiShelfRow
 
 /**
  * Torii: aba "Para você" do Explorar, montada a partir do que o usuário lê.
@@ -426,17 +427,14 @@ private fun ForYouContent(
                     text = "Você curte " + state.favoriteGenres.joinToString(", "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp),
                 )
             }
         }
         state.groups.forEach { group ->
             item { Header("Porque você lê ${group.because}") }
             item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                ToriiShelfRow(coverWidth = 108.dp) {
                     items(group.items, key = { it.title }) { rec ->
                         CoverItem(cover = rec.coverUrl, title = rec.title) { onSearch(rec.title) }
                     }
@@ -446,10 +444,7 @@ private fun ForYouContent(
         state.genreGroup?.let { group ->
             item { Header("Destaques em ${group.because}") }
             item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                ToriiShelfRow(coverWidth = 108.dp) {
                     items(group.items, key = { it.title }) { rec ->
                         CoverItem(cover = rec.coverUrl, title = rec.title) { onSearch(rec.title) }
                     }
@@ -459,10 +454,7 @@ private fun ForYouContent(
         state.popular.forEach { group ->
             item { Header("Em alta em ${group.sourceName}") }
             item {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+                ToriiShelfRow(coverWidth = 108.dp) {
                     items(group.items, key = { it.id }) { manga ->
                         CoverItem(cover = manga.asMangaCover(), title = manga.title) { onOpenManga(manga.id) }
                     }
@@ -501,10 +493,11 @@ private fun Header(text: String) {
         text = text,
         fontFamily = ToriiDisplayFont,
         fontWeight = FontWeight.Bold,
-        fontSize = 18.sp,
-        maxLines = 1,
+        fontSize = 19.sp,
+        lineHeight = 24.sp,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 10.dp),
     )
 }
 
@@ -512,16 +505,18 @@ private fun Header(text: String) {
 private fun CoverItem(cover: Any?, title: String, onClick: () -> Unit) {
     Column(
         modifier = Modifier
-            .width(104.dp)
+            .width(108.dp)
             .clickable(onClick = onClick),
     ) {
         MangaCover.Book(data = cover, modifier = Modifier.fillMaxWidth())
+        ToriiShelfGap()
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 2,
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }
