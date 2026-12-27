@@ -20,6 +20,7 @@ import mihon.icons.materialsymbols.rounded.Crop
 import mihon.icons.materialsymbols.rounded.Settings
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.components.gold
 
 @Composable
 fun ReaderBottomBar(
@@ -60,6 +61,7 @@ fun ReaderBottomBar(
             Icon(
                 imageVector = if (cropEnabled) MaterialSymbols.Rounded.Crop else CustomMaterialSymbols.Rounded.CropOff,
                 contentDescription = stringResource(MR.strings.pref_crop_borders),
+                tint = if (cropEnabled) MaterialTheme.colorScheme.gold else LocalContentColor.current,
             )
         }
 
@@ -69,7 +71,7 @@ fun ReaderBottomBar(
                 Icon(
                     imageVector = if (autoScroll) ToriiIcons.Pause else ToriiIcons.Play,
                     contentDescription = if (autoScroll) "Parar rolagem automática" else "Rolagem automática",
-                    tint = if (autoScroll) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                    tint = if (autoScroll) MaterialTheme.colorScheme.gold else LocalContentColor.current,
                 )
             }
         }
@@ -79,7 +81,7 @@ fun ReaderBottomBar(
             Icon(
                 imageVector = ToriiIcons.Moon,
                 contentDescription = "Filtro noturno",
-                tint = if (nightFilter) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                tint = if (nightFilter) MaterialTheme.colorScheme.gold else LocalContentColor.current,
             )
         }
 

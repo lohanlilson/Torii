@@ -82,7 +82,6 @@ object AboutScreen : Screen() {
             topBar = {
                 eu.kanade.presentation.more.settings.widget.ToriiPageHeader(
                     title = stringResource(MR.strings.pref_category_about),
-                    kanji = "鳥",
                     onBack = if (handleBack != null) handleBack::invoke else null,
                 )
             },
@@ -92,7 +91,7 @@ object AboutScreen : Screen() {
             ) {
                 item {
                     LogoHeader(
-                        iconPadding = PaddingValues(vertical = 56.dp),
+                        iconPadding = PaddingValues(top = 48.dp),
                     )
                 }
 
@@ -155,6 +154,15 @@ object AboutScreen : Screen() {
                             onPreferenceClick = { uriHandler.openUri(RELEASE_URL) },
                         )
                     }
+                }
+
+                item {
+                    TextPreferenceWidget(
+                        title = "Ajuda",
+                        onPreferenceClick = {
+                            uriHandler.openUri("https://github.com/lohanlilson/Torii/blob/main/AJUDA.md")
+                        },
+                    )
                 }
 
                 item {

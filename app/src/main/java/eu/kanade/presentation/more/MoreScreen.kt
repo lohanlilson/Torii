@@ -13,9 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
-import eu.kanade.presentation.more.settings.widget.PreferenceGroupHeader
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import tachiyomi.presentation.core.icons.ToriiIcons
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
@@ -37,6 +35,10 @@ import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import tachiyomi.presentation.core.components.gold
+import tachiyomi.presentation.core.components.shelfBoard
 
 @Composable
 fun MoreScreen(
@@ -56,8 +58,6 @@ fun MoreScreen(
     onClickSupport: () -> Unit,
     onClickAbout: () -> Unit,
 ) {
-    val uriHandler = LocalUriHandler.current
-
     Scaffold { contentPadding ->
         // Torii: the list stops under the status bar, so nothing scrolls behind the clock
         ScrollbarLazyColumn(
@@ -67,7 +67,6 @@ fun MoreScreen(
             ),
         ) {
             item { YouHeader(stats, profile, onClickProfile) }
-            item { PreferenceGroupHeader("Leitura") }
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_recent_manga),
@@ -78,7 +77,6 @@ fun MoreScreen(
             item {
                 SwitchPreferenceWidget(
                     title = stringResource(MR.strings.label_downloaded_only),
-                    subtitle = stringResource(MR.strings.downloaded_only_summary),
                     icon = ToriiIcons.Offline,
                     checked = downloadedOnly,
                     onCheckedChanged = onDownloadedOnlyChange,
@@ -87,14 +85,12 @@ fun MoreScreen(
             item {
                 SwitchPreferenceWidget(
                     title = stringResource(MR.strings.pref_incognito_mode),
-                    subtitle = stringResource(MR.strings.pref_incognito_mode_summary),
                     icon = ToriiIcons.Mask,
                     checked = incognitoMode,
                     onCheckedChanged = onIncognitoModeChange,
                 )
             }
 
-            item { PreferenceGroupHeader("Estante") }
 
             item {
                 val downloadQueueState = downloadQueueStateProvider()
@@ -129,7 +125,6 @@ fun MoreScreen(
                 val context = androidx.compose.ui.platform.LocalContext.current
                 TextPreferenceWidget(
                     title = "Procurar fontes mais avançadas",
-                    subtitle = "Confere em outras fontes se seus títulos já têm capítulos à frente",
                     icon = ToriiIcons.Sync,
                     onPreferenceClick = {
                         eu.kanade.tachiyomi.data.library.ToriiDailyWorker.runNow(context)
@@ -156,27 +151,12 @@ fun MoreScreen(
                 )
             }
 
-            item { PreferenceGroupHeader("Torii") }
 
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.label_settings),
                     icon = ToriiIcons.Sliders,
                     onPreferenceClick = onClickSettings,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = stringResource(MR.strings.pref_category_about),
-                    icon = ToriiIcons.Info,
-                    onPreferenceClick = onClickAbout,
-                )
-            }
-            item {
-                TextPreferenceWidget(
-                    title = "Ajuda",
-                    icon = ToriiIcons.Help,
-                    onPreferenceClick = { uriHandler.openUri("https://github.com/lohanlilson/Torii/blob/main/AJUDA.md") },
                 )
             }
         }
@@ -214,10 +194,15 @@ private fun YouHeader(
     onClickProfile: () -> Unit,
 ) {
     val numberFormat = androidx.compose.runtime.remember { java.text.NumberFormat.getIntegerInstance() }
+    val headerColor = MaterialTheme.colorScheme.shelfBoard
+    val gold = MaterialTheme.colorScheme.gold
     androidx.compose.foundation.layout.Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(androidx.compose.ui.graphics.Color(0xFFA61E2E))
+            .background(headerColor)
+            .drawBehind {
+                drawLine(gold, Offset(0f, size.height), Offset(size.width, size.height), 3.dp.toPx())
+            }
             .padding(horizontal = 20.dp, vertical = 20.dp),
     ) {
         androidx.compose.foundation.layout.Row(
@@ -271,9 +256,10 @@ private fun YouHeader(
                 ) {
                     Text(
                         text = value,
-                        color = androidx.compose.ui.graphics.Color.White,
-                        fontSize = 24.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        color = androidx.compose.ui.graphics.Color(0xFFFBE3B4),
+                        fontFamily = tachiyomi.presentation.core.theme.ToriiDisplayFont,
+                        fontSize = 26.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold,
                     )
                     Text(
                         text = label,

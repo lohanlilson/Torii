@@ -26,6 +26,13 @@ import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.util.plus
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import tachiyomi.presentation.core.components.ToriiEmptyShelves
+import tachiyomi.presentation.core.theme.ToriiDisplayFont
 
 @Composable
 fun LibraryPager(
@@ -80,7 +87,7 @@ fun LibraryPager(
 
         when (displayMode) {
             LibraryDisplayMode.List -> {
-                // Torii: numbered list with the red stamp of new chapters
+                // Torii: list with the red tag of new chapters
                 ToriiLibraryList(
                     items = items,
                     contentPadding = contentPadding,
@@ -91,24 +98,13 @@ fun LibraryPager(
                     onGlobalSearchClicked = onGlobalSearchClicked,
                 )
             }
-            LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> {
-                LibraryCompactGrid(
-                    items = items,
-                    showTitle = displayMode is LibraryDisplayMode.CompactGrid,
-                    columns = columns,
-                    contentPadding = contentPadding,
-                    selection = selection,
-                    onClick = onClickManga,
-                    onLongClick = onLongClickManga,
-                    onClickContinueReading = onClickContinueReading,
-                    searchQuery = searchQuery,
-                    onGlobalSearchClicked = onGlobalSearchClicked,
-                )
-            }
-            LibraryDisplayMode.ComfortableGrid -> {
-                LibraryComfortableGrid(
+            else -> {
+                // Torii: every grid is a shelf; the choice says what's written under it
+                ToriiShelfGrid(
                     items = items,
                     columns = columns,
+                    showTitle = displayMode != LibraryDisplayMode.CoverOnlyGrid,
+                    showInfo = displayMode == LibraryDisplayMode.ComfortableGrid,
                     contentPadding = contentPadding,
                     selection = selection,
                     onClick = onClickManga,
@@ -137,7 +133,7 @@ private fun LibraryPagerEmptyScreen(
 
     Column(
         modifier = Modifier
-            .padding(contentPadding + PaddingValues(8.dp))
+            .padding(contentPadding)
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
@@ -151,9 +147,27 @@ private fun LibraryPagerEmptyScreen(
             )
         }
 
-        EmptyScreen(
-            stringRes = msg,
-            modifier = Modifier.weight(1f),
-        )
+        if (searchQuery.isNullOrEmpty() && !hasActiveFilters) {
+            // Torii: empty shelves, and what to do about it
+            ToriiEmptyShelves(modifier = Modifier.padding(top = 96.dp, bottom = 40.dp))
+            Text(
+                text = "A prateleira está vazia",
+                fontFamily = ToriiDisplayFont,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 24.sp,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
+            Text(
+                text = "Procure uma obra em Navegar e adicione à estante para ela aparecer aqui.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp).align(Alignment.CenterHorizontally),
+            )
+        } else {
+            EmptyScreen(
+                stringRes = msg,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }

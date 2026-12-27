@@ -3,14 +3,11 @@ package eu.kanade.presentation.more.settings.widget
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -37,29 +34,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import tachiyomi.presentation.core.icons.ToriiIcons
 import tachiyomi.presentation.core.theme.ToriiDisplayFont
+import androidx.compose.foundation.layout.heightIn
+import tachiyomi.presentation.core.components.ToriiRod
 
-/** Torii: a settings icon framed like a hanko stamp. */
+/** Torii: a settings icon on a small piece of the curtain's cloth. */
 @Composable
-fun ToriiStamp(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onBackground) {
+fun ToriiStamp(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSecondaryContainer) {
     Box(
         modifier = Modifier
             .size(38.dp)
-            .border(1.2.dp, tint.copy(alpha = 0.55f), RoundedCornerShape(6.dp)),
+            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(6.dp)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 
-/**
- * Torii: the top of every settings page. A small carmine eyebrow, the page title in the display font and the ink rule
- * used across the app, instead of a Material app bar.
- */
+/** Torii: the top of every settings page: the way back, the title and the gilded rod. */
 @Composable
 fun ToriiPageHeader(
     title: String,
-    eyebrow: String = "設定 · CONFIGURAÇÕES",
-    kanji: String? = null,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -73,8 +67,8 @@ fun ToriiPageHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
-                .padding(horizontal = 8.dp),
+                .heightIn(min = 60.dp)
+                .padding(start = if (onBack != null) 6.dp else 20.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
@@ -88,49 +82,22 @@ fun ToriiPageHeader(
                     Icon(ToriiIcons.Back, contentDescription = "Voltar", tint = colors.onBackground)
                 }
             }
-            Spacer(Modifier.weight(1f))
-            actions()
-        }
-        Text(
-            text = eyebrow,
-            modifier = Modifier.padding(horizontal = 20.dp),
-            color = colors.primary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.6.sp,
-        )
-        Row(
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (kanji != null) {
-                Text(
-                    kanji,
-                    fontFamily = ToriiDisplayFont,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 26.sp,
-                    color = colors.primary,
-                )
-            }
             Text(
                 text = title,
                 fontFamily = ToriiDisplayFont,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 32.sp,
-                lineHeight = 36.sp,
+                fontSize = 24.sp,
+                lineHeight = 30.sp,
                 color = colors.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 4.dp),
             )
+            actions()
         }
-        Box(
-            modifier = Modifier
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp)
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(colors.onBackground),
-        )
+        ToriiRod()
     }
 }
 
@@ -142,7 +109,7 @@ internal fun ToriiHairline(modifier: Modifier = Modifier) {
             .padding(horizontal = PrefsHorizontalPadding)
             .fillMaxWidth()
             .height(1.dp)
-            .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
+            .background(MaterialTheme.colorScheme.outlineVariant),
     )
 }
 

@@ -1,0 +1,32 @@
+name: Visual
+on:
+  push:
+    branches: [visual-prateleira]
+jobs:
+  ver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar
+        run: ./gradlew :app:assembleDebug --no-daemon -q 2>&1 | grep -vE "^w: " | tail -60; test ${PIPESTATUS[0]} -eq 0
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb shell cmd uimode night yes
+            adb install -r $(ls app/build/outputs/apk/debug/*x86_64*.apk | head -1)
+            timeout 900 python3 .visual/ver.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: prints, path: prints }

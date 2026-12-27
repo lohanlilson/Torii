@@ -13,8 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -26,6 +24,7 @@ import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.icons.ToriiIcons
 import tachiyomi.presentation.core.theme.ToriiDisplayFont
+import tachiyomi.presentation.core.components.gold
 
 @Composable
 fun ChapterHeader(
@@ -37,7 +36,7 @@ fun ChapterHeader(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Torii: "Sumário", like the table of contents of a book
+    // Torii: how many are left to read and the filter, over the chapters
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier
@@ -52,19 +51,15 @@ fun ChapterHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    drawLine(colors.onBackground, Offset(0f, size.height), Offset(size.width, size.height), 2.dp.toPx())
-                }
                 .padding(bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(ToriiIcons.Book, contentDescription = null, tint = colors.primary, modifier = Modifier.size(18.dp))
             Text(
                 text = "Capítulos",
                 fontFamily = ToriiDisplayFont,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 20.sp,
+                fontSize = 21.sp,
                 color = colors.onBackground,
                 modifier = Modifier.weight(1f),
             )
@@ -82,8 +77,8 @@ fun ChapterHeader(
             Icon(
                 ToriiIcons.Filter,
                 contentDescription = stringResource(MR.strings.action_filter),
-                tint = if (filtersActive) colors.primary else colors.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                tint = if (filtersActive) colors.gold else colors.onSurfaceVariant,
+                modifier = Modifier.size(22.dp),
             )
         }
 

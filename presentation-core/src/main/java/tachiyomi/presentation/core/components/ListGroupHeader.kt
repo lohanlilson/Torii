@@ -20,8 +20,8 @@ fun ListGroupHeader(
                 horizontal = MaterialTheme.padding.medium,
                 vertical = MaterialTheme.padding.small,
             ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.gold,
+        fontWeight = FontWeight.Bold,
         style = MaterialTheme.typography.bodyMedium,
     )
 }

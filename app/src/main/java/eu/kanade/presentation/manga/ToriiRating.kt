@@ -38,6 +38,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import tachiyomi.domain.manga.model.Manga
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import tachiyomi.presentation.core.components.gold
 
 /** Torii: a score from 0 to 10 and where it came from. */
 @Immutable
@@ -441,7 +442,7 @@ fun ToriiRatingRow(manga: Manga, modifier: Modifier = Modifier) {
             text = "★ ${score.text}",
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.gold,
         )
         Text(
             text = " · ${score.site}",

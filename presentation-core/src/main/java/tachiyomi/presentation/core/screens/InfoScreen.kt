@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarDefaults
@@ -26,7 +25,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -34,6 +32,10 @@ import mihon.icons.materialsymbols.rounded.Newspaper
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.util.secondaryItemAlpha
+import androidx.compose.ui.Alignment
+import tachiyomi.presentation.core.components.ToriiBoard
+import tachiyomi.presentation.core.components.ToriiButton
+import tachiyomi.presentation.core.components.gold
 
 @Composable
 fun InfoScreen(
@@ -50,8 +52,8 @@ fun InfoScreen(
 ) {
     Scaffold(
         bottomBar = {
-            val strokeWidth = Dp.Hairline
-            val borderColor = MaterialTheme.colorScheme.outline
+            val strokeWidth = 2.dp
+            val borderColor = MaterialTheme.colorScheme.gold
             Column(
                 modifier = Modifier
                     .background(MaterialTheme.colorScheme.background)
@@ -60,7 +62,7 @@ fun InfoScreen(
                             borderColor,
                             Offset(0f, 0f),
                             Offset(size.width, 0f),
-                            strokeWidth.value,
+                            strokeWidth.toPx(),
                         )
                     }
                     .windowInsetsPadding(NavigationBarDefaults.windowInsets)
@@ -69,13 +71,12 @@ fun InfoScreen(
                         vertical = MaterialTheme.padding.small,
                     ),
             ) {
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = canAccept,
+                ToriiButton(
+                    text = acceptText,
                     onClick = onAcceptClick,
-                ) {
-                    Text(text = acceptText)
-                }
+                    enabled = canAccept,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                )
                 if (rejectText != null && onRejectClick != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall)) {
                         OutlinedButton(
@@ -105,17 +106,21 @@ fun InfoScreen(
                 .verticalScroll(rememberScrollState())
                 .fillMaxWidth()
                 .padding(paddingValues)
-                .padding(top = 48.dp)
-                .padding(horizontal = MaterialTheme.padding.medium),
+                .padding(top = 28.dp),
         ) {
+            // Torii: the gate standing on a shelf
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier
-                    .padding(bottom = MaterialTheme.padding.small)
-                    .size(48.dp),
+                    .align(Alignment.CenterHorizontally)
+                    .size(104.dp),
                 tint = MaterialTheme.colorScheme.primary,
             )
+            ToriiBoard()
+            Column(
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp),
+            ) {
             Text(
                 text = headingText,
                 style = MaterialTheme.typography.headlineLarge,
@@ -129,6 +134,7 @@ fun InfoScreen(
             )
 
             content()
+            }
         }
     }
 }

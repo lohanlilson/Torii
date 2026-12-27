@@ -153,7 +153,7 @@ internal class GuidesStep(
 
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 8.dp),
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                color = MaterialTheme.colorScheme.outlineVariant,
             )
 
             Text("Tem um arquivo de backup, do Torii ou do Mihon?")

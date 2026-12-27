@@ -28,6 +28,19 @@ object ToriiIcons {
         icon("HeartFilled", "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z", filled = true)
     }
     val Torii by lazy { icon("Torii", "M3 5c4 1 14 1 18 0M5 9h14M7 5v15M17 5v15M12 9v3") }
+    /** The gate of the logo, filled, with its feet at the bottom edge so it stands on a shelf. */
+    val Gate by lazy {
+        icon(
+            "Gate",
+            "M0.00,7.15 Q12.00,4.62 24.00,7.15 L23.54,9.23 Q12.00,7.15 0.46,9.23Z" +
+                " M2.31,9.23 L21.69,9.23 L21.69,10.38 L2.31,10.38Z" +
+                " M2.77,12.23 L21.23,12.23 L21.23,13.62 L2.77,13.62Z" +
+                " M5.77,10.38 L7.85,10.38 L8.08,24.00 L5.54,24.00Z" +
+                " M16.15,10.38 L18.23,10.38 L18.46,24.00 L15.92,24.00Z" +
+                " M11.08,10.38 L12.92,10.38 L12.92,12.23 L11.08,12.23Z",
+            filled = true,
+        )
+    }
     val Check by lazy { icon("Check", "M5 12l5 5 9-10") }
     val Book by lazy { icon("Book", "M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z", "M4 19V5") }
     val Globe by lazy {

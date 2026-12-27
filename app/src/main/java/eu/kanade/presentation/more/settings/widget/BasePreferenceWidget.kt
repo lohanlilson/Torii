@@ -33,6 +33,7 @@ import eu.kanade.presentation.more.settings.LocalPreferenceHighlighted
 import eu.kanade.presentation.more.settings.LocalPreferenceMinHeight
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
+import androidx.compose.ui.text.font.FontWeight
 
 @Composable
 internal fun BasePreferenceWidget(
@@ -75,7 +76,8 @@ internal fun BasePreferenceWidget(
                     text = title,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     fontSize = TitleFontSize,
                 )
             }
@@ -128,5 +130,5 @@ internal fun Modifier.highlightBackground(highlighted: Boolean): Modifier {
 
 internal val TrailingWidgetBuffer = 16.dp
 internal val PrefsHorizontalPadding = 16.dp
-internal val PrefsVerticalPadding = 14.dp
-internal val TitleFontSize = 16.5.sp
+internal val PrefsVerticalPadding = 12.dp
+internal val TitleFontSize = 16.sp

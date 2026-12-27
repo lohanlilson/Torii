@@ -31,6 +31,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.Pill
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.active
+import eu.kanade.presentation.components.AppBarTitle
 
 @Composable
 fun LibraryToolbar(
@@ -82,24 +83,8 @@ private fun LibraryRegularToolbar(
     val pillAlpha = if (isSystemInDarkTheme()) 0.12f else 0.08f
     SearchToolbar(
         titleContent = {
-            // Torii: the torii and the app's name; the shelf's own title is in the header below
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = ToriiIcons.Torii,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .size(20.dp),
-                )
-                Text(
-                    text = "TORII",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 12.sp,
-                    letterSpacing = 3.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                )
+                AppBarTitle("Estante")
                 if (title.numberOfManga != null) {
                     Pill(
                         text = "${title.numberOfManga}",

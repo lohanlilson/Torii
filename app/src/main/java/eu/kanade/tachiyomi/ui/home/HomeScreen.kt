@@ -71,16 +71,16 @@ import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.icons.ToriiIcons
 
 // Torii: barra de navegação cor de nanquim nos dois modos
-private val ToriiNavBarColor = androidx.compose.ui.graphics.Color(0xFF1D1A2E)
-private val ToriiNavContentColor = androidx.compose.ui.graphics.Color(0xFFB9B2C4)
+private val ToriiNavBarColor = androidx.compose.ui.graphics.Color(0xFF281A1C)
+private val ToriiNavContentColor = androidx.compose.ui.graphics.Color(0xFFCBB8AB)
 private val ToriiItemColors = androidx.compose.material3.NavigationItemColors(
     selectedIconColor = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
     selectedTextColor = androidx.compose.ui.graphics.Color(0xFFF6F1E7),
-    selectedIndicatorColor = androidx.compose.ui.graphics.Color(0xFFA61E2E),
+    selectedIndicatorColor = androidx.compose.ui.graphics.Color(0xFFA62733),
     unselectedIconColor = ToriiNavContentColor,
     unselectedTextColor = ToriiNavContentColor,
-    disabledIconColor = androidx.compose.ui.graphics.Color(0xFF6B6577),
-    disabledTextColor = androidx.compose.ui.graphics.Color(0xFF6B6577),
+    disabledIconColor = androidx.compose.ui.graphics.Color(0xFF8A7468),
+    disabledTextColor = androidx.compose.ui.graphics.Color(0xFF8A7468),
 )
 
 object HomeScreen : Screen() {
