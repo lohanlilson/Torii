@@ -54,7 +54,7 @@ private val ColorScheme.dark get() = background.luminance() < 0.5f
 val ColorScheme.gold: Color get() = tertiary
 
 /** Torii: red lacquer, for buttons, ribbons and the open curtain. White text reads well on it. */
-val ColorScheme.lacquer: Color get() = if (dark) lerp(primary, Color.Black, 0.24f) else primary
+val ColorScheme.lacquer: Color get() = if (dark) lerp(primary, Color.Black, 0.18f) else primary
 
 /** Torii: the darker lacquer of the shelf's board. */
 val ColorScheme.shelfBoard: Color get() = lerp(primary, Color.Black, if (dark) 0.36f else 0.14f)

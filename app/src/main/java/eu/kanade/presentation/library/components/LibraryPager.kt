@@ -148,26 +148,34 @@ private fun LibraryPagerEmptyScreen(
         }
 
         if (searchQuery.isNullOrEmpty() && !hasActiveFilters) {
-            // Torii: empty shelves, and what to do about it
-            ToriiEmptyShelves(modifier = Modifier.padding(top = 96.dp, bottom = 40.dp))
-            Text(
-                text = "A prateleira está vazia",
-                fontFamily = ToriiDisplayFont,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 24.sp,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
-            Text(
-                text = "Procure uma obra em Navegar e adicione à estante para ela aparecer aqui.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp).align(Alignment.CenterHorizontally),
-            )
+            ToriiEmptyLibrary()
         } else {
             EmptyScreen(
                 stringRes = msg,
                 modifier = Modifier.weight(1f),
             )
         }
+    }
+}
+
+
+/** Torii: empty shelves, and what to do about it. */
+@Composable
+fun ToriiEmptyLibrary(modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
+    Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        ToriiEmptyShelves(modifier = Modifier.padding(top = 96.dp, bottom = 40.dp))
+        Text(
+            text = "A prateleira está vazia",
+            fontFamily = ToriiDisplayFont,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 24.sp,
+        )
+        Text(
+            text = "Procure uma obra em Navegar e adicione à estante para ela aparecer aqui.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
+        )
+        action?.invoke()
     }
 }
