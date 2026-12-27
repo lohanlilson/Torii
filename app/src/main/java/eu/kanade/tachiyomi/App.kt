@@ -144,10 +144,13 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
 
         setupNotificationChannels()
-        // Torii: daily look for further-ahead sources and cleanup of read downloads
-        eu.kanade.tachiyomi.data.library.ToriiDailyWorker.setupTask(this)
-        eu.kanade.tachiyomi.data.library.ToriiAutoJoinWorker.setupTask(this)
-        eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.setupTask(this)
+        // Only in the main process: the crash screen has its own, without WorkManager, and would crash too
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || getProcessName() == packageName) {
+            // Torii: daily look for further-ahead sources and cleanup of read downloads
+            eu.kanade.tachiyomi.data.library.ToriiDailyWorker.setupTask(this)
+            eu.kanade.tachiyomi.data.library.ToriiAutoJoinWorker.setupTask(this)
+            eu.kanade.tachiyomi.data.sync.ToriiSyncWorker.setupTask(this)
+        }
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 

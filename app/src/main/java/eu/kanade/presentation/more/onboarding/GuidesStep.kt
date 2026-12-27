@@ -9,12 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +29,7 @@ import eu.kanade.tachiyomi.data.sync.ToriiProfile
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import tachiyomi.presentation.core.components.ToriiButton
 import tachiyomi.presentation.core.components.material.padding
 
 /** Torii: bring everything back from the Google account, or from a backup file. */
@@ -83,15 +80,15 @@ internal class GuidesStep(
         }
 
         Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+            // The screen around it already scrolls; a second scroll inside crashes
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
         ) {
             Text("Já usa o Torii?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (!profile.online) {
                 Text("Entre com o Google para trazer sua estante, os capítulos lidos e suas configurações.")
-                Button(
+                ToriiButton(
+                    text = "Entrar com o Google",
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !busy,
                     onClick = {
@@ -110,9 +107,7 @@ internal class GuidesStep(
                             }
                         }
                     },
-                ) {
-                    Text("Entrar com o Google")
-                }
+                )
             } else {
                 Text("Conectado: ${profile.email ?: "Conta Google"}")
                 val list = backups
@@ -137,15 +132,13 @@ internal class GuidesStep(
                                     }
                                 }
                             }
-                            if (index == 0) {
-                                Button(onClick = click, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                                    Text("Restaurar ${backup.label()}")
-                                }
-                            } else {
-                                OutlinedButton(onClick = click, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                                    Text(backup.label())
-                                }
-                            }
+                            ToriiButton(
+                                text = if (index == 0) "Restaurar ${backup.label()}" else backup.label(),
+                                onClick = click,
+                                enabled = !busy,
+                                filled = index == 0,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
@@ -157,13 +150,13 @@ internal class GuidesStep(
             )
 
             Text("Tem um arquivo de backup, do Torii ou do Mihon?")
-            OutlinedButton(
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !busy,
+            ToriiButton(
+                text = "Restaurar de um arquivo",
                 onClick = { pickFile.launch(arrayOf("*/*")) },
-            ) {
-                Text("Restaurar de um arquivo")
-            }
+                enabled = !busy,
+                filled = false,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
