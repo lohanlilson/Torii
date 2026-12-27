@@ -407,7 +407,15 @@ private fun RatedRow(rank: Int, item: RatedTitle, onClick: () -> Unit) {
             text = rank.toString(),
             fontFamily = ToriiDisplayFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
+            // Smaller from 100 on, so the number stays in one line and the covers stay aligned
+            fontSize = when {
+                rank < 100 -> 20.sp
+                rank < 1000 -> 16.sp
+                else -> 12.sp
+            },
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 1,
+            softWrap = false,
             color = colors.onSurfaceVariant,
             modifier = Modifier.width(36.dp),
         )

@@ -1,5 +1,8 @@
 # Novidades do Torii
 
+## 3.20.3
+- Mais avaliados: a posição não quebra mais em duas linhas a partir do 100
+
 ## 3.20.2
 - Corrigido o "HTTP error 403" ao procurar por atualizações
 
