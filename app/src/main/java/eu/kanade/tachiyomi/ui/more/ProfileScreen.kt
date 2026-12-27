@@ -21,9 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +57,7 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.components.ToriiButton
 
 /** Torii: the profile (name and avatar) and the Google account that keeps it, and the reading, on every device. */
 class ProfileScreen : Screen() {
@@ -145,9 +144,11 @@ class ProfileScreen : Screen() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = { signIn(context, scope) { googleScreen.launch(it) } }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Entrar com o Google")
-                    }
+                    ToriiButton(
+                        text = "Entrar com o Google",
+                        onClick = { signIn(context, scope) { googleScreen.launch(it) } },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 } else {
                     val last = if (profile.lastSync == 0L) {
                         "ainda não sincronizou"
@@ -163,13 +164,21 @@ class ProfileScreen : Screen() {
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = {
-                        ToriiSyncWorker.runNow(context)
-                        context.toast("Sincronizando…")
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Sincronizar agora") }
-                    OutlinedButton(onClick = { restore(context, scope, navigator) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Restaurar um backup do Google")
-                    }
+                    ToriiButton(
+                        text = "Sincronizar agora",
+                        onClick = {
+                            ToriiSyncWorker.runNow(context)
+                            context.toast("Sincronizando…")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    ToriiButton(
+                        text = "Restaurar um backup do Google",
+                        onClick = { restore(context, scope, navigator) },
+                        filled = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     TextButton(onClick = { ToriiDriveSync.signOut(context) }, modifier = Modifier.fillMaxWidth()) {
                         Text("Sair da conta Google")
                     }
@@ -237,7 +246,7 @@ private fun AvatarChoice(selected: Boolean, onClick: () -> Unit, content: @Compo
             .clip(CircleShape)
             .then(
                 if (selected) {
-                    Modifier.border(BorderStroke(3.dp, MaterialTheme.colorScheme.primary), CircleShape)
+                    Modifier.border(BorderStroke(3.dp, MaterialTheme.colorScheme.tertiary), CircleShape)
                 } else {
                     Modifier
                 },

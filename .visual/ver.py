@@ -54,6 +54,6 @@ tap('Lâmina do Norte'); time.sleep(4); shot('obra'); up(); shot('obra-capitulos
 tap('Atualizações',True); shot('atualizacoes'); tap('Navegar',True); time.sleep(12); shot('para-voce'); up(700); shot('para-voce-2'); tap('Mais avaliados'); time.sleep(6); shot('mais-avaliados'); tap('Fontes'); shot('fontes'); tap('Extensões'); time.sleep(4); shot('extensoes')
 tap('Você',True); shot('voce'); tap('Estatísticas'); shot('estatisticas'); up(900); shot('estatisticas-2'); back(); tap('Histórico'); shot('historico'); tap('Você',True); tap('Categorias'); shot('categorias'); back(); tap('downloads'); shot('downloads'); back()
 tap('Leitor') or sh('shell','input','tap','500','300'); time.sleep(2); shot('perfil'); back()
-tap('Configurações'); shot('config'); tap('Leitor'); shot('config-leitor'); back(); up(500); tap('Sobre'); shot('sobre'); back(); tap('Aparência'); tap('Claro'); time.sleep(3); shot('aparencia'); start(); tap('Você',True); shot('claro-voce'); tap('Estante',True); shot('claro-estante'); tap('Lâmina do Norte'); time.sleep(3); shot('claro-obra'); back()
+tap('Configurações'); shot('config'); tap('Leitor'); shot('config-leitor'); back(); up(500); tap('Sobre'); shot('sobre'); back(); tap('Aparência'); tap('Claro'); time.sleep(3); shot('aparencia'); sh('shell','am','force-stop',PK); start(); tap('Você',True); shot('claro-voce'); tap('Estante',True); shot('claro-estante'); tap('Lâmina do Norte'); time.sleep(3); shot('claro-obra'); back()
 sh('shell','input','tap','540','2180'); time.sleep(5); shot('leitor')
 print(sh('logcat','-d','-b','crash')[-6000:])

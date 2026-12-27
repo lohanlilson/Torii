@@ -870,4 +870,12 @@
     <string name="migrationListScreen.migrateDialog.cancelLabel">Cancelar</string>
     <string name="migrationListScreen.progressDialog.cancelLabel">Cancelar</string>
     <string name="migrationListScreen.matchWithoutChapterToast">Nenhum capítulo encontrado, esta entrada não pode ser usada para migração</string>
+    <string name="pref_load_ahead_only_over_wifi">Carregar páginas à frente só no Wi-Fi</string>
+    <string name="pref_load_ahead_only_over_wifi_summary">Nos dados móveis, carrega só as páginas perto da que você está lendo</string>
+    <string name="pref_hardware_bitmap_threshold">Limite de tamanho das imagens</string>
+    <string name="pref_hardware_bitmap_threshold_default">Padrão (%d)</string>
+    <string name="pref_hardware_bitmap_threshold_summary">Se o leitor mostrar imagens em branco, diminua este limite aos poucos.\nSelecionado: %s</string>
+    <string name="refresh_tracker_error">Erro ao atualizar %1$s: %2$s</string>
+    <string name="pref_redact_sensitive_headers">Ocultar dados sensíveis</string>
+    <string name="pref_redact_sensitive_headers_summary">Esconde dados sensíveis nos registros. Deixe ligado por segurança ao enviar registros para outras pessoas.</string>
 </resources>

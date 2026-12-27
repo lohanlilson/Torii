@@ -26,7 +26,7 @@ fun ToriiToggle(checked: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val knobOffset by animateDpAsState(if (checked) 20.dp else 0.dp, label = "knob")
     val fill by animateColorAsState(if (checked) colors.lacquer else Color.Transparent, label = "fill")
-    val knob by animateColorAsState(if (checked) colors.gold else colors.onBackground, label = "knobColor")
+    val knob by animateColorAsState(if (checked) OnLacquer else colors.onBackground, label = "knobColor")
     Box(
         modifier = modifier
             .size(width = 44.dp, height = 24.dp)
