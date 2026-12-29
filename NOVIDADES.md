@@ -1,5 +1,9 @@
 # Novidades do Torii
 
+## 4.0.1
+- "Para você" mostra até seis fileiras de "Porque você lê", cada uma de uma obra diferente. Antes, quase nenhuma obra com nome em português gerava sugestões
+- Uma sugestão não se repete entre essas fileiras
+
 ## 4.0.0
 - Visual novo no aplicativo inteiro: suas obras ficam em prateleiras de laca vermelha com filete dourado, no tema escuro e no claro
 - Uma fita em cada capa mostra quantos capítulos novos a obra tem. Prefere a lista? Está em Filtrar, na aba Visualizar

@@ -38,6 +38,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.manga.components.MangaCover
 import cafe.adriel.voyager.core.screen.Screen
+import eu.kanade.tachiyomi.data.library.ToriiRecommendations
 import eu.kanade.tachiyomi.data.library.ToriiShelfNames
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.POST
@@ -45,13 +46,17 @@ import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -114,6 +119,7 @@ data class PopularGroup(val sourceName: String, val items: List<Manga>)
 @Immutable
 data class ForYouState(
     val loading: Boolean = true,
+    val searching: Boolean = true,
     val favoriteGenres: List<String> = emptyList(),
     val groups: List<RecommendationGroup> = emptyList(),
     val genreGroup: RecommendationGroup? = null,
@@ -169,39 +175,79 @@ class ForYouViewModel(
                         ?.trim()
                 }
 
-            // Many titles in Portuguese aren't found on AniList, so more are tried to fill the groups
+            val shelf = library.map { it.manga }
+            _state.value = ForYouState(favoriteGenres = genres)
+
+            // Each part shows up as soon as it's ready
+            val highlights = launch {
+                val recs = fetchByGenres(genres)
+                if (recs.isNotEmpty()) {
+                    show(shelf) { it.copy(genreGroup = RecommendationGroup(genres.take(2).joinToString(" e "), recs)) }
+                }
+            }
+            val popular = launch {
+                val groups = fetchPopular(library.groupingBy { it.manga.source }.eachCount(), libraryTitles)
+                show(shelf) { it.copy(popular = groups) }
+            }
+
             val seeds = library
                 .sortedByDescending { it.lastRead?.toEpochMilliseconds() ?: it.manga.favoriteAt?.toEpochMilliseconds() ?: 0L }
                 .take(MAX_SEEDS)
-                .map { it.manga.title }
-
-            val groupsAsync = seeds.map { seed ->
-                async {
-                    val recs = fetchRecommendations(seed)
-                    if (recs.isEmpty()) null else RecommendationGroup(seed, recs)
-                }
-            }
-            val genreAsync = async {
-                val recs = fetchByGenres(genres)
-                if (recs.isEmpty()) null else RecommendationGroup(genres.take(2).joinToString(" e "), recs)
-            }
-            val popularAsync = async { fetchPopular(library.groupingBy { it.manga.source }.eachCount(), libraryTitles) }
-
-            _state.value = ForYouState(
-                loading = false,
-                favoriteGenres = genres,
-                groups = groupsAsync.awaitAll().filterNotNull().take(MAX_GROUPS),
-                genreGroup = genreAsync.await(),
-                popular = popularAsync.await(),
-            ).withoutShelf(library.map { it.manga })
+                .map { it.manga }
+            findGroups(seeds, shelf)
+            highlights.join()
+            popular.join()
+            show(shelf) { it.copy(searching = false) }
 
             // The other names of the shelf's titles are looked up once; suggestions of something already there go
-            val missing = library.map { it.manga }.filterNot { ToriiShelfNames.isKnown(context, it) }
+            val missing = shelf.filterNot { ToriiShelfNames.isKnown(context, it) }
             for (batch in missing.chunked(3)) {
                 batch.map { manga -> async(Dispatchers.IO) { ToriiShelfNames.lookUp(context, manga) } }.awaitAll()
-                _state.value = _state.value.withoutShelf(library.map { it.manga })
+                show(shelf) { it }
             }
         }
+    }
+
+    /** Goes through the last read titles until [MAX_GROUPS] of them have suggestions to show. */
+    private suspend fun findGroups(seeds: List<Manga>, shelf: List<Manga>) {
+        val found = mutableListOf<RecommendationGroup>()
+        var pauses = 0
+        var failures = 0
+        for (manga in seeds) {
+            if (_state.value.groups.size >= MAX_GROUPS || failures >= 3) break
+            var items = ToriiRecommendations.cached(context, manga)
+            while (items == null) {
+                try {
+                    if (!ToriiShelfNames.isKnown(context, manga)) {
+                        withContext(Dispatchers.IO) { ToriiShelfNames.lookUp(context, manga) }
+                    }
+                    items = ToriiRecommendations.find(context, manga)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: ToriiRecommendations.Busy) {
+                    if (++pauses > MAX_PAUSES) return
+                    delay(61_000L)
+                } catch (_: Exception) {
+                    failures++
+                    break
+                }
+            }
+            val fresh = items.orEmpty()
+                .filter { allowAdult || !(it.adult || looksAdult(it.genres)) }
+                .map { Recommendation(it.title, it.cover, it.names) }
+            if (fresh.isEmpty()) continue
+            found += RecommendationGroup(manga.title, fresh)
+            show(shelf) { it.copy(groups = found.toList()) }
+        }
+    }
+
+    private val showing = Mutex()
+
+    private suspend fun show(shelf: List<Manga>, change: (ForYouState) -> ForYouState) = showing.withLock {
+        val next = change(_state.value).withoutShelf(shelf)
+        _state.value = next.copy(
+            loading = next.loading && next.searching && next.groups.isEmpty() && next.genreGroup == null && next.popular.isEmpty(),
+        )
     }
 
     /** Leaves out what is on the shelf, whatever the name it goes by. */
@@ -212,8 +258,13 @@ class ForYouViewModel(
             mine.any { ToriiShelfNames.same(it, words) }
         }
         fun RecommendationGroup.fresh() = copy(items = items.filterNot { onShelf(it.names) }).takeIf { it.items.isNotEmpty() }
+        // A title suggested by one row isn't repeated in the next ones
+        val seen = mutableSetOf<String>()
+        fun RecommendationGroup.unseen() = copy(items = items.filter { it.title.lowercase() !in seen }.take(MAX_ITEMS))
+            .takeIf { it.items.size >= MIN_ITEMS }
+            ?.also { group -> group.items.forEach { seen += it.title.lowercase() } }
         copy(
-            groups = groups.mapNotNull { it.fresh() },
+            groups = groups.mapNotNull { it.fresh()?.unseen() }.take(MAX_GROUPS),
             genreGroup = genreGroup?.fresh(),
             popular = popular.map { group -> group.copy(items = group.items.filterNot { onShelf(listOf(it.title)) }) }
                 .filter { it.items.isNotEmpty() },
@@ -225,36 +276,6 @@ class ForYouViewModel(
         val titles = (media["title"] as? JsonObject)?.values.orEmpty()
         val synonyms = (media["synonyms"] as? JsonArray).orEmpty()
         return (titles + synonyms).mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullSafe() }
-    }
-
-    private suspend fun fetchRecommendations(title: String): List<Recommendation> = withContext(Dispatchers.IO) {
-        try {
-            val body = buildJsonObject {
-                put("query", ANILIST_QUERY)
-                putJsonObject("variables") { put("search", title) }
-            }.toString().toRequestBody("application/json".toMediaType())
-            val response = network.client.newCall(POST("https://graphql.anilist.co", body = body)).awaitSuccess()
-            val root = json.parseToJsonElement(response.body.string()).jsonObject
-            val nodes = root["data"]?.jsonObject
-                ?.get("Media")?.let { it as? JsonObject }
-                ?.get("recommendations")?.jsonObject
-                ?.get("nodes")?.jsonArray ?: JsonArray(emptyList())
-            nodes.mapNotNull { node ->
-                val media = node.jsonObject["mediaRecommendation"] as? JsonObject ?: return@mapNotNull null
-                val titles = media["title"]?.jsonObject
-                val name = titles?.get("english")?.jsonPrimitive?.contentOrNullSafe()
-                    ?: titles?.get("romaji")?.jsonPrimitive?.contentOrNullSafe()
-                    ?: return@mapNotNull null
-                val cover = media["coverImage"]?.jsonObject?.get("large")?.jsonPrimitive?.contentOrNullSafe()
-                val isAdult = media["isAdult"]?.jsonPrimitive?.contentOrNullSafe() == "true"
-                val genres = media["genres"]?.let { it as? JsonArray }
-                    ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullSafe() }
-                if (!allowAdult && (isAdult || looksAdult(genres))) return@mapNotNull null
-                Recommendation(name, cover, namesOf(media))
-            }.distinctBy { it.title.lowercase() }.take(10)
-        } catch (_: Exception) {
-            emptyList()
-        }
     }
 
     /**
@@ -349,8 +370,11 @@ class ForYouViewModel(
         if (this is kotlinx.serialization.json.JsonNull) null else content.takeIf { it.isNotBlank() }
 
     companion object {
-        private const val MAX_SEEDS = 8
-        private const val MAX_GROUPS = 3
+        private const val MAX_SEEDS = 30
+        private const val MAX_GROUPS = 6
+        private const val MIN_ITEMS = 3
+        private const val MAX_ITEMS = 12
+        private const val MAX_PAUSES = 3
         private const val MAX_POPULAR_SOURCES = 4
 
         private val GENRE_MAP = mapOf(
@@ -390,16 +414,6 @@ class ForYouViewModel(
         """.trimIndent()
 
         private val ADULT_KEYWORDS = listOf("hentai", "smut", "adult", "adulto", "+18", "18+", "pornô", "porn", "erótico", "erotico")
-
-        private val ANILIST_QUERY = """
-            query (${'$'}search: String) {
-              Media(search: ${'$'}search, type: MANGA) {
-                recommendations(sort: RATING_DESC, perPage: 12) {
-                  nodes { mediaRecommendation { title { romaji english } synonyms coverImage { large } isAdult genres } }
-                }
-              }
-            }
-        """.trimIndent()
     }
 }
 
@@ -461,7 +475,16 @@ private fun ForYouContent(
                 }
             }
         }
-        if (empty) {
+        if (state.searching) {
+            item {
+                Text(
+                    text = "Procurando mais sugestões…",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
+                )
+            }
+        } else if (empty) {
             item {
                 Column(
                     modifier = Modifier
