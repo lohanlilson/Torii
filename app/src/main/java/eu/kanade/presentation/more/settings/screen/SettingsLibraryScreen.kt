@@ -87,8 +87,7 @@ object SettingsLibraryScreen : SearchableSettings {
                 Preference.PreferenceItem.SwitchPreference(
                     preference = sourcePreferences.autoSwitchAhead,
                     title = "Trocar para a fonte mais avançada",
-                    subtitle = "Ao atualizar a estante, se uma fonte junta tiver capítulo novo, a obra passa " +
-                        "para ela e os capítulos novos já baixam",
+                    subtitle = "Se outra fonte tiver capítulo novo, a obra passa para ela e os próximos capítulos já baixam",
                 ),
             ),
         )

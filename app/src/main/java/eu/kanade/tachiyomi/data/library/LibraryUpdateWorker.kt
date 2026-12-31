@@ -106,6 +106,9 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
 
+    /** Torii: skipped because their own source isn't expected to release yet; another one may be ahead already. */
+    private var betweenReleases: List<Manga> = emptyList()
+
     override suspend fun doWork(): Result {
         graph.inject(this)
 
@@ -189,6 +192,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
             timeZone,
         ).endInclusive
 
+        val waiting = mutableListOf<Manga>()
         mangaToUpdate = listToUpdate
             .filter {
                 when {
@@ -219,6 +223,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                         skippedUpdates.add(
                             it.manga to context.stringResource(MR.strings.skipped_reason_not_in_release_period),
                         )
+                        waiting += it.manga
                         false
                     }
 
@@ -226,6 +231,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                 }
             }
             .sortedBy { it.manga.title }
+        betweenReleases = waiting
 
         notifier.showQueueSizeWarningNotificationIfNeeded(mangaToUpdate)
 
@@ -321,7 +327,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
         // Torii: titles whose joined source is ahead move to it, and its new chapters download
         try {
-            val switches = ToriiAheadSwitcher.run(context, mangaToUpdate.map { it.manga })
+            val switches = ToriiAheadSwitcher.run(context, mangaToUpdate.map { it.manga } + betweenReleases)
             switches.forEach { switch ->
                 if (switch.toDownload.isNotEmpty()) {
                     downloadChapters(switch.manga, switch.toDownload)
@@ -345,9 +351,9 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
         if (newUpdates.isNotEmpty()) {
             notifier.showUpdateNotifications(newUpdates)
-            if (hasDownloads.load()) {
-                downloadManager.startDownloads()
-            }
+        }
+        if (hasDownloads.load()) {
+            downloadManager.startDownloads()
         }
 
         if (failedUpdates.isNotEmpty()) {

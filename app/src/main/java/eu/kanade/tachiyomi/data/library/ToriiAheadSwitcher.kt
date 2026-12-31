@@ -5,10 +5,13 @@ import eu.kanade.domain.chapter.model.toSChapter
 import eu.kanade.presentation.manga.ToriiLinks
 import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.core.metro.metroGraph
+import mihon.feature.migration.list.search.SmartSourceSearchEngine
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.service.ChapterProgress
@@ -26,13 +29,33 @@ object ToriiAheadSwitcher {
 
     data class Switch(val manga: Manga, val newChapters: List<Chapter>, val toDownload: List<Chapter>)
 
-    suspend fun run(context: Context, mangas: List<Manga>): List<Switch> {
+    // The library update and the daily check may run together
+    private val running = Mutex()
+
+    suspend fun run(context: Context, mangas: List<Manga>): List<Switch> = running.withLock { runAll(context, mangas) }
+
+    private suspend fun runAll(context: Context, mangas: List<Manga>): List<Switch> {
         val graph: AppGraph = context.metroGraph()
         if (!graph.sourcePreferences.autoSwitchAhead.get()) return emptyList()
-        return mangas.mapNotNull { manga ->
-            if (ToriiLinks.get(context, manga.id).isEmpty()) return@mapNotNull null
+        ToriiAltSources.load(context)
+        return mangas.distinctBy { it.id }.mapNotNull { manga ->
+            val finding = ToriiAltSources.findings.value[manga.id]?.takeIf { !it.reserve }
+            if (finding == null && ToriiLinks.get(context, manga.id).isEmpty()) return@mapNotNull null
             try {
-                withTimeoutOrNull(180.seconds) { check(context, graph, manga) }
+                withTimeoutOrNull(180.seconds) {
+                    val added = finding?.let { joinFinding(context, graph, manga, it) }
+                    var switch: Switch? = null
+                    try {
+                        switch = check(context, graph, manga)
+                    } finally {
+                        // It only stays joined when the title really moved to it
+                        if (switch == null && added != null) {
+                            ToriiLinks.set(context, manga.id, ToriiLinks.get(context, manga.id) - added)
+                        }
+                    }
+                    if (switch != null) ToriiAltSources.remove(context, manga.id)
+                    switch
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -40,6 +63,30 @@ object ToriiAheadSwitcher {
                 null
             }
         }
+    }
+
+    /**
+     * The daily check looks in every source, joined or not. The one it found ahead is joined here, so [check] can move
+     * the title to it. Only with the same name: nobody confirms this one by hand. Returns what it joined, if anything.
+     */
+    private suspend fun joinFinding(context: Context, graph: AppGraph, manga: Manga, finding: AltFinding): Long? {
+        val own = plausibleLatest(graph.getChaptersByMangaId.await(manga.id)) ?: -1.0
+        if (own >= finding.latest) {
+            ToriiAltSources.remove(context, manga.id)
+            return null
+        }
+        val links = ToriiLinks.get(context, manga.id)
+        if (links.any { graph.getMangaById.await(it)?.source == finding.sourceId }) return null
+        val source = graph.sourceManager.get(finding.sourceId) ?: return null
+        val hit = SmartSourceSearchEngine(null).regularSearch(source, manga.title) ?: return null
+        if (!ToriiShelfNames.isKnown(context, manga)) ToriiShelfNames.lookUp(context, manga)
+        val theirs = ToriiShelfNames.words(hit.title)
+        if (ToriiShelfNames.known(context, manga).none { ToriiShelfNames.same(ToriiShelfNames.words(it), theirs) }) return null
+        val joined = graph.networkToLocalManga(hit)
+        // On the shelf on its own: it's the reader's choice to have both
+        if (joined.favorite) return null
+        ToriiLinks.add(context, manga.id, joined.id)
+        return joined.id
     }
 
     private suspend fun check(context: Context, graph: AppGraph, original: Manga): Switch? {
@@ -101,13 +148,16 @@ object ToriiAheadSwitcher {
         val newChapters = chapters.filter { it.chapterNumber > currentLatest && it.chapterNumber <= targetLatest }
         // Blocked chapters of the old source come along too
         val blockedFrom = if (blocked) pending!!.chapterNumber else Double.MAX_VALUE
-        val toDownload = chapters
-            .filter {
-                (it.chapterNumber > currentLatest && it.chapterNumber <= targetLatest) ||
-                    it.chapterNumber in downloadedUnread ||
-                    (it.chapterNumber >= blockedFrom && it.chapterNumber <= targetLatest)
-            }
+        // As many as "baixar os próximos" says: the next ones to read and the first of the new ones
+        val amount = graph.downloadPreferences.autoDownloadWhileReading.get().takeIf { it > 0 } ?: Int.MAX_VALUE
+        val inOrder = chapters.filter { it.chapterNumber in 0.0..targetLatest }
             .distinctBy { it.chapterNumber }
+            .sortedBy { it.chapterNumber }
+        val next = if (amount == Int.MAX_VALUE) emptyList() else inOrder.take(amount)
+        val new = inOrder.filter { it.chapterNumber > currentLatest || it.chapterNumber >= blockedFrom }.take(amount)
+        val toDownload = (inOrder.filter { it.chapterNumber in downloadedUnread } + next + new)
+            .distinctBy { it.id }
+            .sortedBy { it.chapterNumber }
         return Switch(moved, newChapters, toDownload)
     }
 

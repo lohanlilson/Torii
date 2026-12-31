@@ -1,5 +1,10 @@
 # Novidades do Torii
 
+## 4.0.2
+- Quando outra fonte tem capítulo novo, a obra passa para ela mesmo sem ter sido juntada antes. Até agora, aparecia só o aviso "Cap. 178 em..."
+- Na troca, o Torii baixa os próximos capítulos que faltam ler, na quantidade escolhida em "Download automático durante a leitura" (10, de fábrica)
+- Se a fonte bloquear a leitura ou o nome não bater com o da obra, nada muda e o aviso continua
+
 ## 4.0.1
 - "Para você" mostra até seis fileiras de "Porque você lê", cada uma de uma obra diferente. Antes, quase nenhuma obra com nome em português gerava sugestões
 - Uma sugestão não se repete entre essas fileiras

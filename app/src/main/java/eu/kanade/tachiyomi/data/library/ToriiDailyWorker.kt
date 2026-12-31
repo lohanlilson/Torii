@@ -49,7 +49,8 @@ import mihon.icons.materialsymbols.R as MaterialSymbolsR
  * Torii: daily care of the shelf.
  *
  * 1. Looks for each title in the other sources, starting with those whose source is gone or stopped releasing, and
- *    keeps what it finds when another source is further ahead or can stand in for a dead one.
+ *    keeps what it finds when another source is further ahead or can stand in for a dead one. With "Trocar para a
+ *    fonte mais avançada" on, the title moves to the one ahead right away and its next chapters download.
  * 2. Deletes downloaded chapters already read, unless bookmarked, so the phone doesn't fill up.
  */
 class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -174,7 +175,17 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
             }
         }
 
-        if (newFindings.isNotEmpty()) notify(newFindings)
+        // The ones that let their chapters be read move by themselves; the others stay as a notice on the shelf
+        val moved = mutableSetOf<String>()
+        for (manga in candidates.map { it.manga }) {
+            val finding = ToriiAltSources.findings.value[manga.id]?.takeIf { !it.reserve } ?: continue
+            val switch = ToriiAheadSwitcher.run(context, listOf(manga)).firstOrNull() ?: continue
+            moved += manga.title
+            if (newFindings.none { it.first.id == manga.id }) newFindings += manga to finding
+            if (switch.toDownload.isNotEmpty()) graph.downloadManager.downloadChapters(switch.manga, switch.toDownload)
+        }
+
+        if (newFindings.isNotEmpty()) notify(newFindings, moved)
     }
 
     /** How far [manga] goes in [source], from the chapter list of the closest match by title. */
@@ -200,10 +211,12 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
         }
     }
 
-    private fun notify(findings: List<Pair<Manga, AltFinding>>) {
+    private fun notify(findings: List<Pair<Manga, AltFinding>>, moved: Set<String>) {
         val context = applicationContext
         val lines = findings.map { (manga, f) ->
-            if (f.reserve) {
+            if (manga.title in moved) {
+                "${manga.title}: trocado para a fonte com o cap. ${f.latestText}"
+            } else if (f.reserve) {
                 "${manga.title}: fonte parada, continua em ${f.sourceName}"
             } else {
                 "${manga.title}: cap. ${f.latestText} em ${f.sourceName}"
