@@ -291,7 +291,6 @@ object ToriiDriveSync {
         merged.tabs?.takeIf { it.at > 0 && it.names != current.tabs?.names }?.let { applyTabs(graph, merged, current, it) }
 
         // Chapters, title by title
-        val updates = mutableListOf<tachiyomi.domain.chapter.model.ChapterUpdate>()
         for ((mangaKey, entries) in merged.chapters.entries.groupBy { it.key.split("|", limit = 3).take(2).joinToString("|") }) {
             val mangaId = dbIds[mangaKey] ?: run {
                 val m = merged.manga[mangaKey]
@@ -302,11 +301,19 @@ object ToriiDriveSync {
                 entries.forEach { (k, c) -> if (current.chapters[k] == null) chapters[k] = c.copy(pending = true) }
                 continue
             }
+            val updates = mutableListOf<tachiyomi.domain.chapter.model.ChapterUpdate>()
             val byUrl = graph.getChaptersByMangaId.await(mangaId).associateBy { it.url }
             for ((k, c) in entries) {
                 val local = byUrl[c.url]
                 if (local == null) {
                     chapters[k] = c.copy(pending = true)
+                    continue
+                }
+                // Read here while this pass talked to the Drive: that's newer than [merged], and goes out on the next one
+                val before = current.chapters[k]
+                if (before != null &&
+                    (local.read != before.read || local.bookmark != before.bookmark || local.lastPageRead.toInt() != before.page)
+                ) {
                     continue
                 }
                 if (local.read != c.read || local.bookmark != c.bookmark || local.lastPageRead.toInt() != c.page) {
@@ -317,8 +324,8 @@ object ToriiDriveSync {
                     }
                 }
             }
+            updates.chunked(500).forEach { graph.updateChapter.awaitAll(it) }
         }
-        updates.chunked(500).forEach { graph.updateChapter.awaitAll(it) }
         ToriiProfile.fromSync(context, merged.profile)
 
         if (missingSources.isNotEmpty()) {

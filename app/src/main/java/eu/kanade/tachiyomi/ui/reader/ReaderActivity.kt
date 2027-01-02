@@ -747,6 +747,11 @@ class ReaderActivity : BaseActivity() {
         viewModel.onPageSelected(page)
     }
 
+    /** Torii: called from the viewer when the reading goes past the end of a [chapter]. */
+    fun onChapterFinished(chapter: ReaderChapter) {
+        viewModel.onChapterFinished(chapter)
+    }
+
     /**
      * Called from the viewer whenever a [page] is long clicked. A bottom sheet with a list of
      * actions to perform is shown.

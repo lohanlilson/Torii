@@ -13,6 +13,7 @@ import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.WebtoonLayoutManager
+import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.ui.reader.model.ChapterTransition
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
@@ -268,6 +269,7 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
      */
     private fun onTransitionSelected(transition: ChapterTransition) {
         logcat { "onTransitionSelected: $transition" }
+        if (transition is ChapterTransition.Next) activity.onChapterFinished(transition.from)
         val toChapter = transition.to
         if (toChapter != null) {
             logcat { "Request preload destination chapter because we're on the transition" }
@@ -310,12 +312,39 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
         val item = adapter.items.getOrNull(position)
         val allowPreload = checkAllowPreload(item as? ReaderPage)
         if (item != null && currentPage != item) {
+            finishSkippedChapter(item)
             currentPage = item
             when (item) {
                 is ReaderPage -> onPageSelected(item, allowPreload)
                 is ChapterTransition -> onTransitionSelected(item)
             }
         }
+        if (lastPageMostlyVisible()) adapter.currentChapter?.let(activity::onChapterFinished)
+    }
+
+    /** Torii: a fast scroll can go from a chapter's last pages straight to the next chapter. */
+    private fun finishSkippedChapter(item: Any) {
+        val from = currentPage as? ReaderPage ?: return
+        val to = item as? ReaderPage ?: return
+        if (from.chapter == to.chapter || from.chapter != adapter.currentChapter) return
+        val next = adapter.items.lastOrNull() as? ReaderPage ?: return
+        if (to.chapter == next.chapter) activity.onChapterFinished(from.chapter)
+    }
+
+    /**
+     * Torii: whether at least half of the current chapter's last page is on screen. A page only becomes the active one
+     * when its end shows, and many stop scrolling a little before that.
+     */
+    private fun lastPageMostlyVisible(): Boolean {
+        val lastPage = adapter.currentChapter?.pages?.lastOrNull() ?: return false
+        if (lastPage.status !is Page.State.Ready) return false
+        for (i in 0 until layoutManager.childCount) {
+            val child = layoutManager.getChildAt(i) ?: continue
+            if (adapter.items.getOrNull(layoutManager.getPosition(child)) !== lastPage) continue
+            val visible = min(child.bottom, recycler.height) - max(child.top, 0)
+            return child.height > 0 && visible * 2 >= child.height
+        }
+        return false
     }
 
     /**

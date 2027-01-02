@@ -605,6 +605,28 @@ class ReaderViewModel(
         eventChannel.trySend(Event.PageChanged)
     }
 
+    /**
+     * Torii: the reader went past the end of [readerChapter], or most of its last page is on screen. The last page may
+     * never become the active one (short, skipped by a fast scroll, or an image that didn't load), and the chapter would
+     * stay with one page left.
+     */
+    fun onChapterFinished(readerChapter: ReaderChapter) {
+        val pages = readerChapter.pages?.takeIf { it.isNotEmpty() } ?: return
+        if (incognitoMode || !mostlyLoaded(pages)) return
+        val last = pages.last().index
+        if (readerChapter.chapter.read && readerChapter.chapter.lastPageRead == last) return
+
+        if (pendingProgressChapter == readerChapter) {
+            pendingProgressSave?.cancel()
+            pendingProgressChapter = null
+        }
+        readerChapter.update { it.copy(lastPageRead = last, read = true) }
+        writeChapterProgress(readerChapter, onComplete = true)
+    }
+
+    /** Without internet every page fails, and going through them isn't reading. */
+    private fun mostlyLoaded(pages: List<ReaderPage>) = pages.count { it.status is Page.State.Error } * 2 < pages.size
+
     private fun downloadNextChapters() {
         if (downloadAheadAmount == 0) return
         val manga = manga ?: return
@@ -713,9 +735,12 @@ class ReaderViewModel(
         readerChapter.requestedPage = pageIndex
         chapterPageIndex = pageIndex
 
-        if (incognitoMode || page.status is Page.State.Error) return
+        if (incognitoMode) return
+        val onLastPage = readerChapter.pages?.lastIndex == pageIndex
+        // Torii: a last page that fails (often just the group's credits) doesn't keep the chapter unread
+        if (page.status is Page.State.Error && !(onLastPage && mostlyLoaded(readerChapter.pages.orEmpty()))) return
 
-        val read = readerChapter.chapter.read || readerChapter.pages?.lastIndex == pageIndex
+        val read = readerChapter.chapter.read || onLastPage
         // A page change in another chapter would replace that chapter's pending save
         if (pendingProgressChapter != readerChapter) saveChapterProgress()
         readerChapter.update { it.copy(lastPageRead = pageIndex, read = read) }
