@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import eu.kanade.tachiyomi.data.library.ToriiShelfNames
 import mihon.domain.manga.interactor.GetAlternativeTitles
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.preference.toggle
@@ -124,6 +125,9 @@ abstract class SearchViewModel(
         preferences.globalSearchFilterState.toggle()
     }
 
+    /** Torii: the other names of the title in a query, when the search comes from a suggestion. */
+    protected var namesOfQuery: Pair<String, List<String>>? = null
+
     fun search() {
         val query = state.value.searchQuery
         val sourceFilter = state.value.sourceFilter
@@ -140,9 +144,10 @@ abstract class SearchViewModel(
 
         searchJob = viewModelScope.launch(Dispatchers.IO) {
             val sources = getSelectedSources()
+            val otherNames = namesOfQuery?.takeIf { it.first == query }?.second.orEmpty()
             // Only looked up once a source finds nothing with the query
             val alternativeTitles = async(start = CoroutineStart.LAZY) {
-                runCatching { getAlternativeTitles.await(query, state.value.from) }.getOrDefault(emptyList())
+                runCatching { getAlternativeTitles.await(otherNames.firstOrNull() ?: query, state.value.from) }.getOrDefault(emptyList())
             }
 
             // Reuse previous results if possible
@@ -169,6 +174,20 @@ abstract class SearchViewModel(
                         var mangas = withContext(coroutineDispatcher) {
                             source.getSearchManga(1, query, source.getFilterList())
                         }.mangas
+
+                        // A suggestion: some sources answer anything, so it goes on until one of its names is there
+                        if (otherNames.isNotEmpty()) {
+                            val wanted = (otherNames + query).map(ToriiShelfNames::words)
+                            fun fits(title: String) = ToriiShelfNames.words(title).let { words -> wanted.any { ToriiShelfNames.same(it, words) } }
+                            for (name in otherNames) {
+                                if (mangas.any { fits(it.title) }) break
+                                val more = withContext(coroutineDispatcher) {
+                                    source.getSearchManga(1, name, source.getFilterList())
+                                }.mangas
+                                if (mangas.isEmpty() || more.any { fits(it.title) }) mangas = more
+                            }
+                            mangas = mangas.sortedByDescending { fits(it.title) }
+                        }
 
                         // Nothing with the query: try the other names of the manga, e.g. from MangaDex
                         if (mangas.isEmpty()) {

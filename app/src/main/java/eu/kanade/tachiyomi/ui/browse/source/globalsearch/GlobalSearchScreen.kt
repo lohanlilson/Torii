@@ -19,6 +19,7 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 class GlobalSearchScreen(
     val searchQuery: String = "",
     private val extensionFilter: String? = null,
+    private val otherNames: ArrayList<String> = arrayListOf(),
 ) : Screen() {
 
     @Composable
@@ -27,7 +28,7 @@ class GlobalSearchScreen(
 
         val viewModel =
             assistedMetroViewModel<GlobalSearchViewModel, GlobalSearchViewModel.Factory> {
-                create(initialQuery = searchQuery, initialExtensionFilter = extensionFilter)
+                create(initialQuery = searchQuery, initialExtensionFilter = extensionFilter, otherNames = otherNames)
             }
         val state by viewModel.state.collectAsState()
         var showSingleLoadingScreen by remember {

@@ -1,5 +1,9 @@
 # Novidades do Torii
 
+## 4.0.6
+- "Para você" mostra os nomes em português: o oficial, quando existe, ou uma tradução. Mangás japoneses sem nome em português ficam com o original
+- Ao tocar numa sugestão, a busca usa o nome em português e também os outros nomes da obra, em cada fonte
+
 ## 4.0.5
 - "Procurar fontes mais avançadas", na aba Você, agora mostra o andamento: quantas obras já foram, qual está sendo procurada e um botão para parar. No fim, fica escrito o resultado
 - A pesquisa feita por esse botão passa por todas as obras em andamento. Antes, pulava sem avisar as verificadas nas últimas 12 horas

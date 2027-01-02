@@ -38,6 +38,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.presentation.manga.components.MangaCover
 import cafe.adriel.voyager.core.screen.Screen
+import eu.kanade.tachiyomi.data.library.ToriiPortugueseNames
 import eu.kanade.tachiyomi.data.library.ToriiRecommendations
 import eu.kanade.tachiyomi.data.library.ToriiShelfNames
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -100,7 +101,7 @@ fun Screen.forYouTab(): TabContent {
             ForYouContent(
                 state = state,
                 contentPadding = contentPadding,
-                onSearch = { navigator.push(GlobalSearchScreen(it)) },
+                onSearch = { navigator.push(GlobalSearchScreen(it.shown, otherNames = it.searchNames())) },
                 onOpenManga = { navigator.push(MangaScreen(it, true)) },
             )
         },
@@ -108,7 +109,20 @@ fun Screen.forYouTab(): TabContent {
 }
 
 @Immutable
-data class Recommendation(val title: String, val coverUrl: String?, val names: List<String> = listOf(title))
+data class Recommendation(
+    val title: String,
+    val coverUrl: String?,
+    val names: List<String> = listOf(title),
+    val portuguese: String? = null,
+) {
+    /** The name on the screen. [title] stays as AniList has it. */
+    val shown: String get() = portuguese ?: title
+
+    /** The other names to search with, since each source may use a different one. */
+    fun searchNames(): ArrayList<String> =
+        (listOf(title) + names).filter { name -> name != shown && name.any { it in 'a'..'z' } }.distinct().take(4)
+            .toCollection(ArrayList())
+}
 
 @Immutable
 data class RecommendationGroup(val because: String, val items: List<Recommendation>)
@@ -183,6 +197,7 @@ class ForYouViewModel(
                 val recs = fetchByGenres(genres)
                 if (recs.isNotEmpty()) {
                     show(shelf) { it.copy(genreGroup = RecommendationGroup(genres.take(2).joinToString(" e "), recs)) }
+                    namesInPortuguese(shelf)
                 }
             }
             val popular = launch {
@@ -198,6 +213,7 @@ class ForYouViewModel(
             highlights.join()
             popular.join()
             show(shelf) { it.copy(searching = false) }
+            launch { namesInPortuguese(shelf) }
 
             // The other names of the shelf's titles are looked up once; suggestions of something already there go
             val missing = shelf.filterNot { ToriiShelfNames.isKnown(context, it) }
@@ -238,6 +254,19 @@ class ForYouViewModel(
             if (fresh.isEmpty()) continue
             found += RecommendationGroup(manga.title, fresh)
             show(shelf) { it.copy(groups = found.toList()) }
+            viewModelScope.launch { namesInPortuguese(shelf) }
+        }
+    }
+
+    private val naming = Mutex()
+
+    /** Changes the names on the screen to Portuguese, one row's worth at a time. */
+    private suspend fun namesInPortuguese(shelf: List<Manga>) = naming.withLock {
+        val shown = with(_state.value) { groups.flatMap { it.items } + genreGroup?.items.orEmpty() }
+        val pending = shown.filter { it.portuguese == null }.distinctBy { it.title }
+        for (row in pending.chunked(MAX_ITEMS)) {
+            ToriiPortugueseNames.find(context, row.associate { it.title to it.names })
+            show(shelf) { it }
         }
     }
 
@@ -257,7 +286,10 @@ class ForYouViewModel(
             val words = ToriiShelfNames.words(name)
             mine.any { ToriiShelfNames.same(it, words) }
         }
-        fun RecommendationGroup.fresh() = copy(items = items.filterNot { onShelf(it.names) }).takeIf { it.items.isNotEmpty() }
+        fun RecommendationGroup.fresh() = copy(
+            items = items.map { it.copy(portuguese = ToriiPortugueseNames.known(context, it.title)) }
+                .filterNot { onShelf(it.names + it.shown) },
+        ).takeIf { it.items.isNotEmpty() }
         // A title suggested by one row isn't repeated in the next ones
         val seen = mutableSetOf<String>()
         fun RecommendationGroup.unseen() = copy(items = items.filter { it.title.lowercase() !in seen }.take(MAX_ITEMS))
@@ -421,7 +453,7 @@ class ForYouViewModel(
 private fun ForYouContent(
     state: ForYouState,
     contentPadding: PaddingValues,
-    onSearch: (String) -> Unit,
+    onSearch: (Recommendation) -> Unit,
     onOpenManga: (Long) -> Unit,
 ) {
     if (state.loading) {
@@ -450,7 +482,7 @@ private fun ForYouContent(
             item {
                 ToriiShelfRow(coverWidth = 108.dp) {
                     items(group.items, key = { it.title }) { rec ->
-                        CoverItem(cover = rec.coverUrl, title = rec.title) { onSearch(rec.title) }
+                        CoverItem(cover = rec.coverUrl, title = rec.shown) { onSearch(rec) }
                     }
                 }
             }
@@ -460,7 +492,7 @@ private fun ForYouContent(
             item {
                 ToriiShelfRow(coverWidth = 108.dp) {
                     items(group.items, key = { it.title }) { rec ->
-                        CoverItem(cover = rec.coverUrl, title = rec.title) { onSearch(rec.title) }
+                        CoverItem(cover = rec.coverUrl, title = rec.shown) { onSearch(rec) }
                     }
                 }
             }
