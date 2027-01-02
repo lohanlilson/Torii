@@ -403,7 +403,7 @@ private fun ToriiLibraryRow(
                     Icon(ToriiIcons.Sync, contentDescription = null, tint = colors.primary, modifier = Modifier.size(13.dp))
                     Text(
                         text = if (finding.reserve) {
-                            "Fonte parada · continua em ${finding.sourceName}"
+                            "Sem a fonte atual. Tem em ${finding.sourceName}"
                         } else {
                             "Cap. ${finding.latestText} em ${finding.sourceName}"
                         },
