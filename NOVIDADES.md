@@ -1,5 +1,10 @@
 # Novidades do Torii
 
+## 4.0.5
+- "Procurar fontes mais avançadas", na aba Você, agora mostra o andamento: quantas obras já foram, qual está sendo procurada e um botão para parar. No fim, fica escrito o resultado
+- A pesquisa feita por esse botão passa por todas as obras em andamento. Antes, pulava sem avisar as verificadas nas últimas 12 horas
+- O aviso "Continua em..." saiu das obras que só estão há um tempo sem capítulo novo. Agora ele só aparece quando a fonte da obra não está mais instalada
+
 ## 4.0.4
 - Duas fontes novas, já instaladas: Reino Mangá e GoMangas. Aparecem na pesquisa, em Navegar e em Juntar fontes, como as outras
 - Para tirar uma delas, é só remover a extensão em Navegar. Ela não volta sozinha

@@ -281,7 +281,7 @@ private fun ShelfLabel(
         if (finding != null) {
             Text(
                 text = if (finding.reserve) {
-                    "Continua em ${finding.sourceName}"
+                    "Sem a fonte atual. Tem em ${finding.sourceName}"
                 } else {
                     "Cap. ${finding.latestText} em ${finding.sourceName}"
                 },

@@ -10,7 +10,7 @@ import org.json.JSONObject
  * Torii: what the daily check found in other sources for each title of the shelf, kept on the device so the shelf can
  * show it.
  *
- * @property reserve the title's own source is gone or stopped, and this one has it at least as far.
+ * @property reserve the title's own source isn't installed anymore, and this one has it at least as far.
  */
 data class AltFinding(
     val mangaId: Long,
@@ -46,13 +46,15 @@ object ToriiAltSources {
             if (!key.startsWith(FINDING) || value !is String) return@mapNotNull null
             runCatching {
                 val o = JSONObject(value)
+                // Before 4.0.5 a title was marked just for having no new chapter in a while
+                if (o.optBoolean("r")) return@mapNotNull null
                 AltFinding(
                     mangaId = key.removePrefix(FINDING).toLong(),
                     sourceId = o.getLong("s"),
                     sourceName = o.getString("n"),
                     latest = o.getDouble("l"),
                     current = if (o.has("c")) o.getDouble("c") else null,
-                    reserve = o.optBoolean("r"),
+                    reserve = o.optBoolean("gone"),
                 )
             }.getOrNull()
         }.associateBy { it.mangaId }
@@ -65,7 +67,7 @@ object ToriiAltSources {
             .put("s", finding.sourceId)
             .put("n", finding.sourceName)
             .put("l", finding.latest)
-            .put("r", finding.reserve)
+            .put("gone", finding.reserve)
         finding.current?.let { o.put("c", it) }
         prefs(context).edit().putString(FINDING + finding.mangaId, o.toString()).apply()
         state.value = state.value + (finding.mangaId to finding)

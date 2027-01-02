@@ -35,6 +35,17 @@ import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import eu.kanade.tachiyomi.data.library.ToriiAheadSearch
+import eu.kanade.tachiyomi.data.library.ToriiDailyWorker
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import tachiyomi.presentation.core.components.gold
@@ -121,21 +132,7 @@ fun MoreScreen(
                     onPreferenceClick = onClickDownloadQueue,
                 )
             }
-            item {
-                val context = androidx.compose.ui.platform.LocalContext.current
-                TextPreferenceWidget(
-                    title = "Procurar fontes mais avançadas",
-                    icon = ToriiIcons.Sync,
-                    onPreferenceClick = {
-                        eu.kanade.tachiyomi.data.library.ToriiDailyWorker.runNow(context)
-                        android.widget.Toast.makeText(
-                            context,
-                            "Procurando… o resultado aparece na estante e numa notificação",
-                            android.widget.Toast.LENGTH_LONG,
-                        ).show()
-                    },
-                )
-            }
+            item { AheadSearchRow() }
             item {
                 TextPreferenceWidget(
                     title = stringResource(MR.strings.categories),
@@ -158,6 +155,48 @@ fun MoreScreen(
                     icon = ToriiIcons.Sliders,
                     onPreferenceClick = onClickSettings,
                 )
+            }
+        }
+    }
+}
+
+/** Torii: starts the search for sources further ahead, and shows how it's going and how the last one ended. */
+@Composable
+private fun AheadSearchRow() {
+    val context = LocalContext.current
+    val state by ToriiAheadSearch.state.collectAsState()
+    val running = state as? ToriiAheadSearch.State.Running
+    val idle = state == ToriiAheadSearch.State.Idle
+    Column {
+        TextPreferenceWidget(
+            title = "Procurar fontes mais avançadas",
+            subtitle = when {
+                running != null -> buildString {
+                    append("Procurando ${running.done + 1} de ${running.total}: ${running.title}")
+                    if (running.moved > 0) append("\nJá trocadas de fonte: ${running.moved}")
+                }
+                !idle -> "Começando… Se não sair daqui, confira a internet"
+                else -> remember(state) { ToriiAheadSearch.last(context) }?.let { "Última pesquisa em $it" }
+            },
+            icon = ToriiIcons.Sync,
+            onPreferenceClick = { if (idle) ToriiDailyWorker.runNow(context) },
+        )
+        if (!idle) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 56.dp, end = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val bar = Modifier.weight(1f)
+                if (running != null) {
+                    LinearProgressIndicator(
+                        progress = { running.done.toFloat() / running.total.coerceAtLeast(1) },
+                        modifier = bar,
+                        color = MaterialTheme.colorScheme.gold,
+                    )
+                } else {
+                    LinearProgressIndicator(modifier = bar, color = MaterialTheme.colorScheme.gold)
+                }
+                TextButton(onClick = { ToriiDailyWorker.stop(context) }) { Text("Parar") }
             }
         }
     }

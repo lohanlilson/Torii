@@ -4,11 +4,14 @@ import eu.kanade.domain.source.ToriiRemovedSources
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -20,7 +23,9 @@ import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.main.MainActivity
+import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notify
+import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +47,7 @@ import tachiyomi.domain.chapter.service.ChapterRecognition
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.model.StubSource
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import mihon.icons.materialsymbols.R as MaterialSymbolsR
 
@@ -57,19 +63,47 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
     private val graph: AppGraph = context.metroGraph()
 
+    /** Searches that a source answered, even with nothing. None at all means there's no internet. */
+    private val answers = AtomicInteger()
+
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val manual = inputData.getBoolean(KEY_MANUAL, false)
+        // It may take longer than what Android gives to work in the background
+        if (manual) setForegroundSafely()
         try {
             val favorites = graph.getFavorites.await()
             if (!manual) cleanReadDownloads(favorites)
             checkOtherSources(favorites, manual)
         } catch (e: CancellationException) {
+            if (manual) ToriiAheadSearch.finish(applicationContext, "pesquisa interrompida")
             throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
+            if (manual) ToriiAheadSearch.finish(applicationContext, "a pesquisa parou com um erro")
         }
         Result.success()
     }
+
+    override suspend fun getForegroundInfo(): ForegroundInfo = ForegroundInfo(
+        PROGRESS_ID,
+        progressNotification("Procurando fontes mais avançadas", 0, 0).build(),
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0,
+    )
+
+    private fun progressNotification(text: String, done: Int, total: Int) =
+        applicationContext.notificationBuilder(Notifications.CHANNEL_LIBRARY_PROGRESS) {
+            setSmallIcon(MaterialSymbolsR.drawable.rounded_refresh)
+            setContentTitle(if (total > 0) "Procurando fontes ($done de $total)" else "Procurando fontes")
+            setContentText(text)
+            setProgress(total, done, total == 0)
+            setOngoing(true)
+            setOnlyAlertOnce(true)
+            addAction(
+                MaterialSymbolsR.drawable.rounded_refresh,
+                "Parar",
+                applicationContext.workManager.createCancelPendingIntent(id),
+            )
+        }
 
     private suspend fun cleanReadDownloads(favorites: List<Manga>) {
         val downloadManager = graph.downloadManager
@@ -109,12 +143,16 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
                     .filter { it.lang in langs && it.id.toString() !in disabled }
             }
             .filter { it.id !in ToriiRemovedSources }
-            .take(MAX_SOURCES)
-        if (pool.isEmpty()) return
+            .take(if (manual) MAX_SOURCES_MANUAL else MAX_SOURCES)
+        if (pool.isEmpty()) {
+            if (manual) ToriiAheadSearch.finish(context, "nenhuma fonte ligada para procurar")
+            return
+        }
 
         data class Candidate(val manga: Manga, val priority: Int, val progress: ChapterProgress)
 
-        val recheckAfter = if (manual) TimeUnit.HOURS.toMillis(12) else TimeUnit.DAYS.toMillis(6)
+        // Asked for by hand, it looks for every title, even the ones checked a while ago
+        val recheckAfter = if (manual) -1L else TimeUnit.DAYS.toMillis(6)
         val candidates = favorites
             .filter { it.status.toInt() != SManga.COMPLETED && it.status.toInt() != SManga.CANCELLED }
             .filter { now - ToriiAltSources.lastChecked(context, it.id) > recheckAfter }
@@ -132,14 +170,22 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 Candidate(manga, priority, ChapterProgress.of(chapters.map { it.chapterNumber }))
             }
             .sortedWith(compareBy({ it.priority }, { ToriiAltSources.lastChecked(context, it.manga.id) }))
-            .take(if (manual) MAX_TITLES_MANUAL else MAX_TITLES)
+            .let { if (manual) it else it.take(MAX_TITLES) }
 
         val engine = SmartSourceSearchEngine(null)
-        val semaphore = Semaphore(3)
+        val semaphore = Semaphore(if (manual) 5 else 3)
         val newFindings = mutableListOf<Pair<Manga, AltFinding>>()
 
-        for (candidate in candidates) {
+        // The ones that let their chapters be read move by themselves; the others stay as a notice on the shelf
+        val moved = mutableSetOf<String>()
+        var noticed = 0
+
+        for ((index, candidate) in candidates.withIndex()) {
             val manga = candidate.manga
+            if (manual) {
+                ToriiAheadSearch.running(index, candidates.size, manga.title, moved.size)
+                context.notify(PROGRESS_ID, progressNotification(manga.title, index, candidates.size).build())
+            }
             val results = coroutineScope {
                 pool.filter { it.id != manga.source }.map { source ->
                     async {
@@ -155,7 +201,7 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val bestLatest = best?.second?.latest
             val currentLatest = candidate.progress.latest
             val ahead = bestLatest != null && bestLatest >= (currentLatest ?: -1.0) + 1.0
-            val reserve = candidate.priority < 2 && bestLatest != null && bestLatest >= (currentLatest ?: -1.0)
+            val reserve = candidate.priority == 0 && bestLatest != null && bestLatest >= (currentLatest ?: -1.0)
             if (best != null && bestLatest != null && (ahead || reserve)) {
                 val finding = AltFinding(
                     mangaId = manga.id,
@@ -170,19 +216,42 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
                     newFindings += manga to finding
                 }
                 ToriiAltSources.put(context, finding)
+                val switch = if (ahead) ToriiAheadSwitcher.run(context, listOf(manga)).firstOrNull() else null
+                if (switch != null) {
+                    moved += manga.title
+                    if (newFindings.none { it.first.id == manga.id }) newFindings += manga to finding
+                    if (switch.toDownload.isNotEmpty()) {
+                        graph.downloadManager.downloadChapters(switch.manga, switch.toDownload)
+                    }
+                } else {
+                    noticed++
+                }
             } else {
                 ToriiAltSources.remove(context, manga.id)
             }
         }
 
-        // The ones that let their chapters be read move by themselves; the others stay as a notice on the shelf
-        val moved = mutableSetOf<String>()
-        for (manga in candidates.map { it.manga }) {
-            val finding = ToriiAltSources.findings.value[manga.id]?.takeIf { !it.reserve } ?: continue
-            val switch = ToriiAheadSwitcher.run(context, listOf(manga)).firstOrNull() ?: continue
-            moved += manga.title
-            if (newFindings.none { it.first.id == manga.id }) newFindings += manga to finding
-            if (switch.toDownload.isNotEmpty()) graph.downloadManager.downloadChapters(switch.manga, switch.toDownload)
+        if (manual) {
+            val result = when {
+                candidates.isEmpty() -> "nenhuma obra em andamento na Estante"
+                answers.get() == 0 -> "nenhuma fonte respondeu. Confira a internet"
+                moved.isEmpty() && noticed == 0 -> "${candidates.size} obras, nenhuma fonte à frente das suas"
+                else -> listOfNotNull(
+                    "${candidates.size} obras",
+                    moved.takeIf { it.isNotEmpty() }?.let { "trocadas de fonte: ${it.joinToString()}" },
+                    noticed.takeIf { it > 0 }?.let { "$it com aviso na Estante" },
+                ).joinToString(" · ")
+            }
+            ToriiAheadSearch.finish(context, result)
+            if (newFindings.isEmpty()) {
+                context.notify(RESULT_ID, Notifications.CHANNEL_NEW_CHAPTERS) {
+                    setSmallIcon(MaterialSymbolsR.drawable.rounded_refresh)
+                    setContentTitle("Pesquisa de fontes terminada")
+                    setContentText(result)
+                    setStyle(NotificationCompat.BigTextStyle().bigText(result))
+                    setAutoCancel(true)
+                }
+            }
         }
 
         if (newFindings.isNotEmpty()) notify(newFindings, moved)
@@ -191,7 +260,7 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
     /** How far [manga] goes in [source], from the chapter list of the closest match by title. */
     private suspend fun progressIn(engine: SmartSourceSearchEngine, source: Source, manga: Manga): ChapterProgress? {
         return try {
-            val found = engine.regularSearch(source, manga.title) ?: return null
+            val found = engine.regularSearch(source, manga.title).also { answers.incrementAndGet() } ?: return null
             val chapters = source.getMangaUpdate(
                 manga = found.toSManga(),
                 chapters = emptyList(),
@@ -217,7 +286,7 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
             if (manga.title in moved) {
                 "${manga.title}: trocado para a fonte com o cap. ${f.latestText}"
             } else if (f.reserve) {
-                "${manga.title}: fonte parada, continua em ${f.sourceName}"
+                "${manga.title}: sem a fonte atual, tem em ${f.sourceName}"
             } else {
                 "${manga.title}: cap. ${f.latestText} em ${f.sourceName}"
             }
@@ -249,9 +318,11 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
         private const val TAG_MANUAL = "ToriiDailyManual"
         private const val KEY_MANUAL = "manual"
         private const val NOTIFICATION_ID = -311
+        private const val PROGRESS_ID = -312
+        private const val RESULT_ID = -313
         private const val MAX_SOURCES = 10
+        private const val MAX_SOURCES_MANUAL = 20
         private const val MAX_TITLES = 15
-        private const val MAX_TITLES_MANUAL = 40
         private const val SEARCH_TIMEOUT = 45_000L
 
         fun setupTask(context: Context) {
@@ -268,8 +339,15 @@ class ToriiDailyWorker(context: Context, params: WorkerParameters) : CoroutineWo
             context.workManager.enqueueUniquePeriodicWork(TAG, ExistingPeriodicWorkPolicy.KEEP, request)
         }
 
-        /** Checks the other sources now, for titles not checked in the last hours. */
+        /** Stops the search started by hand. */
+        fun stop(context: Context) {
+            context.workManager.cancelUniqueWork(TAG_MANUAL)
+            ToriiAheadSearch.finish(context, "pesquisa interrompida")
+        }
+
+        /** Checks the other sources now, for every title still being released. */
         fun runNow(context: Context) {
+            ToriiAheadSearch.waiting()
             val request = OneTimeWorkRequestBuilder<ToriiDailyWorker>()
                 .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
                 .setInputData(workDataOf(KEY_MANUAL to true))
