@@ -1,5 +1,9 @@
 # Novidades do Torii
 
+## 4.0.4
+- Duas fontes novas, já instaladas: Reino Mangá e GoMangas. Aparecem na pesquisa, em Navegar e em Juntar fontes, como as outras
+- Para tirar uma delas, é só remover a extensão em Navegar. Ela não volta sozinha
+
 ## 4.0.3
 - Corrigido: capítulo lido até o fim voltava como "faltando uma página". A sincronização com o Google podia desfazer a leitura terminada enquanto ela rodava
 - O capítulo também conta como lido quando a última página é curta, não carrega ou aparece só em parte

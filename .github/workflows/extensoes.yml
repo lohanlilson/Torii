@@ -1,0 +1,26 @@
+name: Extensões
+
+# Keeps extensoes/index.pb in step with the repository the chosen extensions come from
+on:
+  schedule:
+    - cron: "37 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 extensoes/gerar.py
+      - name: Commit when it changed
+        run: |
+          if [ -n "$(git status --porcelain extensoes/index.pb)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add extensoes/index.pb
+            git commit -m "Extensões: índice atualizado"
+            git push
+          fi
